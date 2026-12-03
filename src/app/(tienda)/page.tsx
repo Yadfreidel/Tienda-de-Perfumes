@@ -31,10 +31,11 @@ export default async function HomePage() {
         <div className={styles.heroInner}>
           <div className={styles.heroCopy}>
             <p className={styles.slogan}>{settings.hero_title ?? settings.slogan ?? "The Art of Presence."}</p>
-            <h1>Tu esencia<br /> deja huella.</h1>
-            <p className={styles.heroSubtitle}>
-              {settings.hero_subtitle ?? "Perfumes y decants para cada ocasión."}
-            </p>
+            <h1>
+              Tu esencia
+              <br /> deja huella.
+            </h1>
+            <p className={styles.heroSubtitle}>{settings.hero_subtitle ?? "Perfumes y decants para cada ocasión."}</p>
             <div className={styles.heroActions}>
               <Button asChild size="lg" className={styles.silver}>
                 <Link href="/catalogo">Explorar catálogo</Link>
@@ -62,14 +63,13 @@ export default async function HomePage() {
         <h2 className={styles.sectionTitle}>Explora el catálogo</h2>
         <ul className={styles.shortcutList}>
           <li>
-            <Link href="/catalogo" className={styles.silver}>Todos</Link>
+            <Link href="/catalogo" className={styles.silver}>
+              Todos
+            </Link>
           </li>
           {shortcuts.map((s) => (
             <li key={s.href} className="shrink-0">
-              <Link
-                href={s.href}
-                className={styles.pill}
-              >
+              <Link href={s.href} className={styles.pill}>
                 {s.label}
               </Link>
             </li>

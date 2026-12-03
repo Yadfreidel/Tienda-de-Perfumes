@@ -7,6 +7,9 @@ export type PanelNavIcon =
   | "pos"
   | "cash"
   | "invoices"
+  | "customers"
+  | "applications"
+  | "receivables"
   | "products"
   | "catalog"
   | "stock"
@@ -45,6 +48,27 @@ export const PANEL_NAV: PanelNavItem[] = [
     icon: "invoices",
     anyPermission: ["usar_pos", "ver_reportes"],
     group: "Ventas",
+  },
+  {
+    href: "/clientes",
+    label: "Clientes",
+    icon: "customers",
+    anyPermission: ["gestionar_clientes", "usar_pos"],
+    group: "Clientes",
+  },
+  {
+    href: "/clientes/solicitudes",
+    label: "Solicitudes mayoristas",
+    icon: "applications",
+    permissions: ["gestionar_clientes"],
+    group: "Clientes",
+  },
+  {
+    href: "/clientes/cuentas-por-cobrar",
+    label: "Cuentas por cobrar",
+    icon: "receivables",
+    permissions: ["gestionar_clientes"],
+    group: "Clientes",
   },
   {
     href: "/inventario/existencias",

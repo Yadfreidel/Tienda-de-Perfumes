@@ -30,6 +30,12 @@ test.describe("Tienda", () => {
     await expect(page.getByRole("heading", { name: /carrito está vacío/i })).toBeVisible();
   });
 
+  test("mayoreo invita a solicitar cuenta a quien no es mayorista", async ({ page }) => {
+    await page.goto("/mayoreo");
+    await expect(page.getByRole("heading", { name: "Mayoreo", level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Solicitar cuenta mayorista" })).toBeVisible();
+  });
+
   test("rutas privadas piden iniciar sesión", async ({ page }) => {
     for (const path of [
       "/panel",
@@ -42,6 +48,10 @@ test.describe("Tienda", () => {
       "/pos",
       "/pos/caja",
       "/pos/facturas",
+      "/clientes",
+      "/clientes/solicitudes",
+      "/clientes/cuentas-por-cobrar",
+      "/mayoreo/solicitud",
       "/admin/usuarios",
       "/cuenta",
     ]) {

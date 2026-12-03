@@ -256,7 +256,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 
 type DialogProps = { data: Detail; currencySymbol: string; onClose: () => void; onDone: () => void };
 
-function MethodSelect({ value, onChange }: { value: PaymentMethod; onChange: (m: PaymentMethod) => void }) {
+export function MethodSelect({ value, onChange }: { value: PaymentMethod; onChange: (m: PaymentMethod) => void }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as PaymentMethod)}>
       <SelectTrigger className="h-11 w-full">

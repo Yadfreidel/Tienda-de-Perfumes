@@ -172,7 +172,39 @@ El ticket se imprime desde el navegador en 58 u 80 mm (`@page` del tamaño del p
 negro). El PDF se genera en el servidor con pdf-lib (Helvetica; los caracteres fuera de WinAnsi se omiten) y en el
 celular se comparte directo a WhatsApp con el menú del sistema.
 
-### Escala mayorista en el POS
+### Escala mayorista (POS y tienda)
 
-La escala se elige con la cantidad total de esa presentación en el ticket. La lista mayorista solo se puede usar con un
-cliente marcado como mayorista (las cuentas mayoristas con aprobación llegan en la Fase 4).
+La escala se elige con el **total de unidades** del ticket o del pedido, mezclando productos; cada producto usa sus
+propias escalas. Así un revendedor que lleva 4 de un perfume y 2 de otro ya está en la escala de 6. La regla vive en
+`private.variant_price` (base) y en `src/lib/pricing.ts` (vista previa); los ml sueltos y decants no tienen escala.
+
+## Fase 4: mayoreo y crédito
+
+### Cuentas mayoristas con aprobación
+
+Un cliente con cuenta llena la solicitud (`/mayoreo/solicitud`, con trampa para bots y límite de 3 por día). Quien tiene
+`gestionar_clientes` la aprueba o rechaza: al aprobar, el usuario recibe el rol mayorista y se crea o actualiza su
+ficha de cliente, con crédito opcional. El aviso al cliente se envía por WhatsApp desde el panel (sin API de pago).
+
+### Quién ve los precios por volumen
+
+RLS de `price_tiers` decide: mayoristas aprobados y personal, o todos si el dueño activa
+`store_settings.wholesale_public`. Los demás ven la página de `/mayoreo` como invitación a solicitar cuenta.
+`create_order` repite la comprobación (`wholesale_not_allowed`) y exige el mínimo `wholesale_min_qty`.
+
+### Carrito mayorista separado
+
+El pedido mayorista usa su propio carrito (`limen7-carrito-mayoreo`) para no mezclar precios de detalle y de volumen.
+El precio por unidad se recalcula en vivo con el total de unidades; la base vuelve a calcularlo al crear el pedido.
+
+### Crédito
+
+`customers.credit_limit`: vacío = sin tope, 0 = sin crédito. Solo `gestionar_clientes` cambia tipo, límite o días (un
+trigger lo impide a los demás aunque puedan editar el resto de la ficha) y cada cambio queda auditado.
+`create_invoice` bloquea la venta si el saldo nuevo pasa del límite y pone `due_date = hoy + credit_days`.
+
+### Cobros y antigüedad
+
+`add_customer_payment` aplica un abono a las facturas con saldo empezando por la que vence antes. La vista
+`customer_receivables` agrupa saldos en al día, 1–30, 31–60, 61–90 y más de 90 días según el vencimiento; el cliente ve
+solo su propio estado de cuenta en `/cuenta`.

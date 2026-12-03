@@ -5,7 +5,16 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PRIVATE_PREFIXES = ["/panel", "/pedidos", "/inventario", "/admin", "/cuenta"];
+const PRIVATE_PREFIXES = [
+  "/panel",
+  "/pedidos",
+  "/inventario",
+  "/admin",
+  "/cuenta",
+  "/pos",
+  "/clientes",
+  "/mayoreo/solicitud",
+];
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -45,6 +54,9 @@ export const config = {
     "/inventario/:path*",
     "/admin/:path*",
     "/cuenta/:path*",
+    "/pos/:path*",
+    "/clientes/:path*",
+    "/mayoreo/solicitud",
     "/ingresar",
     "/registro",
   ],

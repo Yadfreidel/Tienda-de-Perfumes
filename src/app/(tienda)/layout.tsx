@@ -21,6 +21,7 @@ export default async function StoreLayout({ children }: LayoutProps<"/">) {
     { href: "/catalogo?genero=mujer", label: "Mujer" },
     ...categories.slice(0, 2).map((c) => ({ href: `/catalogo?categoria=${c.slug}`, label: c.name })),
     { href: "/catalogo?decants=1", label: "Decants" },
+    { href: "/mayoreo", label: "Mayoreo" },
     { href: "/contacto", label: "Contacto" },
   ];
 

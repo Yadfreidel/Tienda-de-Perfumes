@@ -1,4 +1,4 @@
-# Tablas (Fases 1 a 3)
+# Tablas (Fases 1 a 4)
 
 Esquema `public`. Todas tienen RLS. Las reglas exactas están en
 `supabase/migrations/20261203000011_rls_policies.sql` y se prueban en `tests/db/rls.test.ts`.
@@ -47,34 +47,43 @@ Esquema `public`. Todas tienen RLS. Las reglas exactas están en
 | `credit_notes` / `credit_note_items` | Notas de devolución con lo que rebajó del saldo y lo reembolsado                   | 020       |
 | `invoice_margins` (vista)            | Venta neta, costo PEPS y ganancia por factura. Requiere `ver_costos`               | 021       |
 | `invoice_item_margins` (vista)       | Lo mismo por línea. Requiere `ver_costos`                                          | 021       |
+| `wholesale_applications`             | Solicitudes de cuenta mayorista: negocio, contacto, estado y revisión              | 022       |
+| `customer_receivables` (vista)       | Saldo, vencido y antigüedad por cliente (al día, 1–30, 31–60, 61–90, +90)          | 022       |
+
+En la 022, `customers` gana `business_name`, `credit_limit` y `credit_days`, e `invoices` gana `due_date`.
 
 ## Funciones principales
 
-| Función                             | Uso                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------- |
-| `create_order(jsonb)`               | Crea el pedido recalculando precios. Solo la llama el servidor      |
-| `save_product(jsonb)`               | Guarda el producto y sus variantes en una transacción               |
-| `save_business_hours(jsonb)`        | Reemplaza el horario completo en una transacción                    |
-| `my_access()`                       | Nivel, roles y permisos del usuario actual                          |
-| `has_permission(text)`              | Comprueba un permiso. La usan las reglas RLS                        |
-| `receive_purchase_order(uuid)`      | Recibe la compra: crea los lotes con el costo real                  |
-| `adjust_stock(...)`                 | Ajuste con motivo (merma, rotura, regalo…). Queda auditado          |
-| `set_stock_count(...)`              | Conteo físico: registra la diferencia como ajuste                   |
-| `variant_available(uuid)`           | Unidades disponibles. Pública, sin exponer costos                   |
-| `import_inventory(jsonb)`           | Asistente de importación: crea productos y lotes iniciales          |
-| `revert_import(uuid)`               | Deshace una importación si sus lotes no se han movido               |
-| `join_waitlist(jsonb)`              | Lista de espera con límite por IP y teléfono. Solo el servidor      |
-| `open_cash_session(numeric, text)`  | Abre la caja del usuario con su fondo                               |
-| `close_cash_session(numeric, text)` | Cierra la caja: esperado contra contado                             |
-| `cash_session_report(uuid)`         | Resumen de una caja por método de pago                              |
-| `create_invoice(jsonb)`             | Venta completa en una transacción: precios, PEPS, pagos, número     |
-| `add_invoice_payment(...)`          | Abono a una factura con saldo                                       |
-| `void_invoice(uuid, text)`          | Anula: todo vuelve a su lote y se reembolsa. Pide `anular_facturas` |
-| `return_invoice_items(jsonb)`       | Devolución parcial con nota D-000001                                |
-| `pos_search(text, int)`             | Búsqueda del POS por código de barras, SKU, nombre o marca          |
+| Función                              | Uso                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------- |
+| `create_order(jsonb)`                | Crea el pedido recalculando precios. Solo la llama el servidor      |
+| `save_product(jsonb)`                | Guarda el producto y sus variantes en una transacción               |
+| `save_business_hours(jsonb)`         | Reemplaza el horario completo en una transacción                    |
+| `my_access()`                        | Nivel, roles y permisos del usuario actual                          |
+| `has_permission(text)`               | Comprueba un permiso. La usan las reglas RLS                        |
+| `receive_purchase_order(uuid)`       | Recibe la compra: crea los lotes con el costo real                  |
+| `adjust_stock(...)`                  | Ajuste con motivo (merma, rotura, regalo…). Queda auditado          |
+| `set_stock_count(...)`               | Conteo físico: registra la diferencia como ajuste                   |
+| `variant_available(uuid)`            | Unidades disponibles. Pública, sin exponer costos                   |
+| `import_inventory(jsonb)`            | Asistente de importación: crea productos y lotes iniciales          |
+| `revert_import(uuid)`                | Deshace una importación si sus lotes no se han movido               |
+| `join_waitlist(jsonb)`               | Lista de espera con límite por IP y teléfono. Solo el servidor      |
+| `open_cash_session(numeric, text)`   | Abre la caja del usuario con su fondo                               |
+| `close_cash_session(numeric, text)`  | Cierra la caja: esperado contra contado                             |
+| `cash_session_report(uuid)`          | Resumen de una caja por método de pago                              |
+| `create_invoice(jsonb)`              | Venta completa en una transacción: precios, PEPS, pagos, número     |
+| `add_invoice_payment(...)`           | Abono a una factura con saldo                                       |
+| `void_invoice(uuid, text)`           | Anula: todo vuelve a su lote y se reembolsa. Pide `anular_facturas` |
+| `return_invoice_items(jsonb)`        | Devolución parcial con nota D-000001                                |
+| `pos_search(text, int)`              | Búsqueda del POS por código de barras, SKU, nombre o marca          |
+| `apply_wholesale(jsonb)`             | Solicitud de cuenta mayorista del usuario actual                    |
+| `review_wholesale_application(...)`  | Aprueba (rol, ficha, crédito) o rechaza. Pide `gestionar_clientes`  |
+| `set_customer_wholesale(uuid, bool)` | Cambia un cliente a mayorista o detalle                             |
+| `add_customer_payment(...)`          | Abono a la cuenta del cliente, primero a lo que vence antes         |
 
 Funciones internas (esquema `private`, no expuesto): `consume_stock` (PEPS), `restore_stock`, `weighted_cost`,
-`add_lot`, `next_document_number`, `restore_item`, `refund_payments`, `session_report`, `variant_price`.
+`add_lot`, `next_document_number`, `restore_item`, `refund_payments`, `session_report`, `variant_price`,
+`user_is_wholesale`, `set_wholesale`.
 
 ## Storage
 

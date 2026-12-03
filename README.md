@@ -86,6 +86,15 @@ En el panel, grupo **Ventas** (permiso `usar_pos`):
 
 ITBIS, ancho de la impresora y mensaje del ticket: **Admin → Datos de la tienda → Facturación**.
 
+## Mayoreo y crédito (Fase 4)
+
+- **Tienda**: `/mayoreo` muestra el catálogo con la tabla de escalas a mayoristas aprobados (o a todos si se activa
+  "precios mayoristas públicos"); a los demás les invita a solicitar cuenta. El precio por unidad baja con el total de
+  unidades del pedido y hay un pedido mínimo (6 por defecto). `/cuenta` muestra el estado de cuenta.
+- **Panel**, grupo **Clientes**: lista con filtros (mayoristas, con saldo), ficha con crédito, abonos y recordatorio por
+  WhatsApp; **Solicitudes mayoristas** (aprobar con crédito o rechazar, y avisar por WhatsApp); **Cuentas por cobrar**
+  por antigüedad, con exportación CSV. Permiso nuevo: `gestionar_clientes` (lo tiene el admin).
+
 ## Roles
 
 | Rol           | Nivel | Puede                                         |
