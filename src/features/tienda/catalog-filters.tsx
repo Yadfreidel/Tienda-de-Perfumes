@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { GENDER_LABELS, SORT_OPTIONS, type Brand, type CatalogFilters, type Category } from "./types";
+import styles from "./storefront.module.css";
 
 const ALL = "__all";
 
@@ -61,7 +62,7 @@ function FilterFields({
           value={filters.genero ?? ALL}
           onValueChange={(v) => set({ genero: v === ALL ? undefined : (v as CatalogFilters["genero"]) })}
         >
-          <SelectTrigger id="f-genero" className="h-11 w-full">
+          <SelectTrigger id="f-genero" className="h-11 w-full rounded-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -78,7 +79,7 @@ function FilterFields({
       <div className="grid gap-2">
         <Label htmlFor="f-categoria">Categoría</Label>
         <Select value={filters.categoria ?? ALL} onValueChange={(v) => set({ categoria: v === ALL ? undefined : v })}>
-          <SelectTrigger id="f-categoria" className="h-11 w-full">
+          <SelectTrigger id="f-categoria" className="h-11 w-full rounded-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -95,7 +96,7 @@ function FilterFields({
       <div className="grid gap-2">
         <Label htmlFor="f-marca">Marca</Label>
         <Select value={filters.marca ?? ALL} onValueChange={(v) => set({ marca: v === ALL ? undefined : v })}>
-          <SelectTrigger id="f-marca" className="h-11 w-full">
+          <SelectTrigger id="f-marca" className="h-11 w-full rounded-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -196,14 +197,14 @@ export function CatalogToolbar(props: {
   ].filter((v) => v !== undefined).length;
 
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className={styles.toolbar}>
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {pending ? <Loader2 className="inline size-4 animate-spin" /> : `${props.total} producto(s)`}
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant="outline" className="min-h-11 gap-2 lg:hidden">
+            <Button variant="outline" className={styles.filterButton}>
               <SlidersHorizontal className="size-4" /> Filtros{active > 0 ? ` (${active})` : ""}
             </Button>
           </SheetTrigger>
@@ -226,7 +227,7 @@ export function CatalogToolbar(props: {
           value={props.filters.orden}
           onValueChange={(v) => apply({ ...props.filters, orden: v as CatalogFilters["orden"], pagina: 1 })}
         >
-          <SelectTrigger className="h-11 w-44 sm:w-56" aria-label="Ordenar por">
+          <SelectTrigger className="h-11 w-36 rounded-full min-[420px]:w-44 sm:w-56" aria-label="Ordenar por">
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">
