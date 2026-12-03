@@ -8,6 +8,7 @@ import { CatalogSidebar, CatalogToolbar } from "@/features/tienda/catalog-filter
 import { getBrands, getCatalog, getCategories, getStoreSettings } from "@/features/tienda/data";
 import { parseCatalogFilters } from "@/features/tienda/normalize";
 import type { CatalogFilters } from "@/features/tienda/types";
+import styles from "@/features/tienda/storefront.module.css";
 
 export const metadata: Metadata = {
   title: "Catálogo",
@@ -34,7 +35,7 @@ async function CatalogResults({ searchParams }: { searchParams: PageProps<"/cata
   ]);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
+    <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
       <CatalogSidebar filters={filters} categories={categories} brands={brands} />
       <div className="flex flex-col gap-6">
         {filters.q && (
@@ -77,9 +78,9 @@ async function CatalogResults({ searchParams }: { searchParams: PageProps<"/cata
 
 function CatalogSkeleton() {
   return (
-    <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
+    <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
       <Skeleton className="hidden h-96 lg:block" />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-5">
         {Array.from({ length: 8 }, (_, i) => (
           <Skeleton key={i} className="aspect-[3/4.4] rounded-xl" />
         ))}
@@ -90,11 +91,13 @@ function CatalogSkeleton() {
 
 export default function CatalogPage({ searchParams }: PageProps<"/catalogo">) {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
-      <h1 className="mb-6 font-heading text-3xl tracking-wider">Catálogo</h1>
-      <Suspense fallback={<CatalogSkeleton />}>
-        <CatalogResults searchParams={searchParams} />
-      </Suspense>
+    <div className={styles.storefront}>
+      <div className={styles.catalog}>
+        <h1 className={styles.sectionTitle}>Catálogo</h1>
+        <Suspense fallback={<CatalogSkeleton />}>
+          <CatalogResults searchParams={searchParams} />
+        </Suspense>
+      </div>
     </div>
   );
 }

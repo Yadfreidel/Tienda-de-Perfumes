@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { CartButton } from "@/features/carrito/cart-sheet";
 import { cn } from "@/lib/utils";
 import { SearchBox } from "./search-box";
+import styles from "./storefront.module.css";
 
 export type NavLink = { href: string; label: string };
 
@@ -28,13 +29,13 @@ export function StoreHeader({
   const [searchOpen, setSearchOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4">
-        <Link href="/" className="shrink-0" aria-label={`${businessName}, inicio`}>
+    <header className={styles.header}>
+      <div className={styles.headerInner}>
+        <Link href="/" className={styles.headerLogo} aria-label={`${businessName}, inicio`}>
           <Logo logoUrl={logoUrl} name={businessName} size={40} />
         </Link>
 
-        <nav aria-label="Principal" className="mx-4 hidden flex-1 items-center gap-1 lg:flex">
+        <nav aria-label="Principal" className={styles.headerNav}>
           {links.map((l) => {
             const active =
               l.href === "/" ? pathname === "/" : pathname.startsWith(l.href.split("?")[0]) && l.href !== "/";
@@ -53,7 +54,7 @@ export function StoreHeader({
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className={styles.headerActions}>
           <SearchBox className="hidden w-72 md:block" currencySymbol={currencySymbol} />
           <Button
             variant="ghost"
