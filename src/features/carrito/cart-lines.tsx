@@ -5,13 +5,31 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { ProductImage } from "@/components/product/product-image";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format/money";
-import { lineTotal, MAX_QTY_PER_LINE } from "./cart-math";
+import { lineTotal, MAX_QTY_PER_LINE, type CartItem } from "./cart-math";
 import { useCart } from "./store";
 
-export function CartLines({ currencySymbol, onNavigate }: { currencySymbol: string; onNavigate?: () => void }) {
-  const items = useCart((s) => s.items);
-  const setQty = useCart((s) => s.setQty);
-  const remove = useCart((s) => s.remove);
+type LinesSource = {
+  items: CartItem[];
+  setQty: (variantId: string, qty: number) => void;
+  remove: (variantId: string) => void;
+};
+
+/** Líneas del carrito. Sin `source`, usa el carrito de detalle. */
+export function CartLines({
+  currencySymbol,
+  onNavigate,
+  source,
+}: {
+  currencySymbol: string;
+  onNavigate?: () => void;
+  source?: LinesSource;
+}) {
+  const retailItems = useCart((s) => s.items);
+  const retailSetQty = useCart((s) => s.setQty);
+  const retailRemove = useCart((s) => s.remove);
+  const items = source?.items ?? retailItems;
+  const setQty = source?.setQty ?? retailSetQty;
+  const remove = source?.remove ?? retailRemove;
 
   return (
     <ul className="divide-y" aria-label="Productos en el carrito">

@@ -112,3 +112,67 @@ agrega el lote. Una importación se puede revertir mientras sus lotes no tengan 
 
 Un pedido web se rechaza si no hay unidades (`out_of_stock`), pero todavía **no reserva** existencias: se
 descuentan al confirmar la venta (POS, Fase 3). Las etiquetas con código de barras también quedan para la Fase 3.
+
+## Fase 3 — Facturación y punto de venta
+
+### Una sola función para vender
+
+`create_invoice` hace toda la venta en una transacción: toma los precios de la base (detalle o escala mayorista),
+valida descuentos y pagos, saca el stock con PEPS (`consume_stock`, con bloqueo de lotes) y guarda en
+`invoice_item_lots` el lote y el costo de cada línea. Si algo falla, no se guarda nada. El navegador solo calcula una
+vista previa con las mismas reglas (`ticket-math.ts`, probado contra los mismos casos).
+
+### Numeración sin saltos
+
+Las secuencias de PostgreSQL dejan huecos cuando una transacción falla. Por eso facturas (F-000001) y devoluciones
+(D-000001) usan un contador por sucursal (`document_counters`) que se incrementa dentro de la misma transacción de la
+venta. La fila queda bloqueada hasta que la venta termina: dos ventas simultáneas esperan su turno y una venta fallida no
+consume número. La prueba `tests/integration/concurrency.integration.test.ts` lo comprueba contra Supabase real (solo
+con `L7_WRITE_TESTS=1`, porque crea facturas que no se pueden borrar).
+
+### Caja por cajero
+
+Cada cajero abre su propia caja (una abierta a la vez). Efectivo esperado = fondo + cobros en efectivo − reembolsos en
+efectivo. Al cerrar se congela el resumen y la diferencia contra lo contado. Sin caja abierta no se puede facturar ni
+devolver efectivo.
+
+### Pagos, crédito y vuelto
+
+Se aceptan pagos mixtos. Tarjeta y transferencia no pueden pasar del total; el efectivo de más se devuelve como vuelto
+(se guarda lo recibido y lo aplicado). Lo que no se paga queda como saldo a crédito y exige un cliente registrado (si el
+cajero escribe uno nuevo con teléfono, se registra al facturar). Los abonos se registran en la caja de quien cobra.
+
+### Anulaciones y devoluciones
+
+Nada se borra. Anular devuelve todo al **lote original** y reembolsa por método lo cobrado. Una devolución parcial crea una
+nota D-000001: lo devuelto rebaja primero el saldo a crédito y el resto se reembolsa. El monto reparte el descuento
+general y el impuesto agregado; el envío no se reembolsa. Una factura con devoluciones ya no se anula completa (se
+devuelve el resto). Ambas cosas piden el permiso `anular_facturas` y quedan en `audit_log`.
+
+### ITBIS y comprobantes fiscales
+
+ITBIS configurable (18 % por defecto) e incluido en el precio por defecto; se desglosa en cada factura. El envío va aparte
+y sin ITBIS. Las facturas ya guardan RNC del cliente, tipo de comprobante y NCF (vacíos) para integrar e-CF más adelante
+con un proveedor autorizado. El ticket dice "Comprobante interno, sin valor fiscal".
+
+### Decants y ml sueltos
+
+Un decant se vende como su propia variante (descuenta sus ml del frasco madre). Además se pueden vender ml sueltos de un
+frasco: el precio por ml es el precio del frasco ÷ sus ml.
+
+### Pedidos web
+
+"Facturar en el punto de venta" carga el pedido en el ticket (productos, cliente y envío). Al facturar, el pedido queda
+enlazado a la factura; si era retiro en tienda pasa a "Entregado". Si la factura se anula, el pedido se puede volver a
+facturar.
+
+### Ticket y PDF
+
+El ticket se imprime desde el navegador en 58 u 80 mm (`@page` del tamaño del papel, letra monoespaciada, blanco y
+negro). El PDF se genera en el servidor con pdf-lib (Helvetica; los caracteres fuera de WinAnsi se omiten) y en el
+celular se comparte directo a WhatsApp con el menú del sistema.
+
+### Escala mayorista en el POS
+
+La escala se elige con la cantidad total de esa presentación en el ticket. La lista mayorista solo se puede usar con un
+cliente marcado como mayorista (las cuentas mayoristas con aprobación llegan en la Fase 4).

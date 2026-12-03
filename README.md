@@ -72,6 +72,20 @@ En el panel, grupo **Inventario**:
 
 La tienda muestra "Agotado" y el filtro "Solo disponibles". Los costos solo los ve quien tiene `ver_costos`.
 
+## Punto de venta (Fase 3)
+
+En el panel, grupo **Ventas** (permiso `usar_pos`):
+
+- **Punto de venta** (`/pos`): buscar por nombre, SKU o código de barras (un lector escribe el código y pulsa Enter),
+  decants y ml sueltos, cliente, lista mayorista, descuentos con permiso, cobro mixto con vuelto o saldo a crédito.
+  Atajos en la PC: **F2** buscar, **F9** cobrar. El ticket en curso se guarda en el dispositivo.
+- **Caja**: apertura con fondo, resumen por método y cierre con efectivo contado; historial de cajas.
+- **Facturas**: lista paginada, detalle con abonos, devoluciones parciales y anulación (permiso `anular_facturas`),
+  ticket imprimible de 58/80 mm (`/ticket/<id>`) y PDF para WhatsApp.
+- Los pedidos web tienen el botón **Facturar en el punto de venta**.
+
+ITBIS, ancho de la impresora y mensaje del ticket: **Admin → Datos de la tienda → Facturación**.
+
 ## Roles
 
 | Rol           | Nivel | Puede                                         |

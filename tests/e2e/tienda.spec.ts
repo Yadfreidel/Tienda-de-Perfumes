@@ -39,6 +39,9 @@ test.describe("Tienda", () => {
       "/inventario/compras",
       "/inventario/costos",
       "/inventario/importar",
+      "/pos",
+      "/pos/caja",
+      "/pos/facturas",
       "/admin/usuarios",
       "/cuenta",
     ]) {

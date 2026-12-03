@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Loader2, Search } from "lucide-react";
+import { ChevronRight, Loader2, ReceiptText, Search } from "lucide-react";
 import { toast } from "sonner";
 import { WhatsAppIcon } from "@/components/icons/social";
 import { OrderStatusBadge } from "@/components/order-status-badge";
@@ -13,6 +14,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePanel } from "@/features/panel/panel-providers";
+import { can } from "@/lib/permissions/access";
 import { formatDateTime } from "@/lib/format/datetime";
 import { formatMoney } from "@/lib/format/money";
 import { formatPhone, toWhatsAppNumber } from "@/lib/format/phone";
@@ -211,7 +213,7 @@ export function OrdersBoard() {
 }
 
 function OrderDetailSheet({ order, onClose }: { order: OrderRow | null; onClose: () => void }) {
-  const { currencySymbol } = usePanel();
+  const { currencySymbol, access } = usePanel();
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ["order-detail", order?.id],
@@ -341,9 +343,22 @@ function OrderDetailSheet({ order, onClose }: { order: OrderRow | null; onClose:
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">
-                  La conversión de pedido a factura llega con el punto de venta (Fase 3).
-                </p>
+                {order.invoice_id ? (
+                  <Button asChild variant="outline" className="min-h-11 gap-2">
+                    <Link href={`/pos/facturas/${order.invoice_id}`}>
+                      <ReceiptText className="size-4" /> Ver factura
+                    </Link>
+                  </Button>
+                ) : (
+                  order.status !== "cancelled" &&
+                  can(access, "usar_pos") && (
+                    <Button asChild variant="secondary" className="min-h-11 gap-2">
+                      <Link href={`/pos?pedido=${order.id}`}>
+                        <ReceiptText className="size-4" /> Facturar en el punto de venta
+                      </Link>
+                    </Button>
+                  )
+                )}
               </section>
             </div>
           </>

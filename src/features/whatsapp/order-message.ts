@@ -16,6 +16,7 @@ export type OrderMessageItem = {
 
 export type OrderMessageInput = {
   number: string;
+  kind?: "retail" | "wholesale";
   customer_name: string;
   customer_phone: string;
   delivery_method: "pickup" | "delivery";
@@ -32,7 +33,7 @@ export type OrderMessageInput = {
 export function buildOrderMessage(order: OrderMessageInput): string {
   const money = (v: number | string) => formatMoney(v, order.currency_symbol);
   const lines: string[] = [
-    `Nuevo pedido ${order.number}`,
+    `Nuevo pedido ${order.kind === "wholesale" ? "mayorista " : ""}${order.number}`,
     `Cliente: ${order.customer_name}`,
     `Teléfono: ${formatPhone(order.customer_phone)}`,
     `Entrega: ${order.delivery_method === "delivery" ? "Envío a domicilio" : "Retiro en tienda"}`,

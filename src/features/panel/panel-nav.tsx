@@ -17,10 +17,13 @@ import {
   Menu,
   Package,
   Palette,
+  ReceiptText,
+  ScanBarcode,
   Ship,
   Store,
   Tags,
   Users,
+  Wallet,
 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
@@ -32,6 +35,9 @@ import type { PanelNavItem } from "./nav";
 const ICONS = {
   home: Home,
   orders: ClipboardList,
+  pos: ScanBarcode,
+  cash: Wallet,
+  invoices: ReceiptText,
   products: Package,
   catalog: Tags,
   stock: Boxes,

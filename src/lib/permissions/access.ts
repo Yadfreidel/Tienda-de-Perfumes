@@ -31,7 +31,8 @@ export type PermissionCode =
   | "gestionar_inventario"
   | "gestionar_usuarios"
   | "gestionar_tienda"
-  | "ver_reportes";
+  | "ver_reportes"
+  | "gestionar_clientes";
 
 export type Access = {
   userId: string | null;

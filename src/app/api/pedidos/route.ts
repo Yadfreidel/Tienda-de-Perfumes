@@ -26,6 +26,8 @@ const KNOWN_ERRORS = new Set([
   "out_of_stock",
   "scheduled_not_allowed",
   "rate_limited",
+  "wholesale_min_qty",
+  "wholesale_not_allowed",
 ]);
 
 function error(code: string, status: number, issues?: unknown) {
@@ -83,6 +85,7 @@ export async function POST(request: Request) {
       notes: order.notes ?? null,
       items: order.items,
       scheduled,
+      kind: order.kind ?? "retail",
       ip_hash: clientIpHash(request),
       user_id: userId,
     },
@@ -92,8 +95,8 @@ export async function POST(request: Request) {
     if (KNOWN_ERRORS.has(rpcError.message)) {
       return error(
         rpcError.message,
-        rpcError.message === "rate_limited" ? 429 : 422,
-        rpcError.message === "out_of_stock" ? rpcError.details : undefined,
+        rpcError.message === "rate_limited" ? 429 : rpcError.message === "wholesale_not_allowed" ? 403 : 422,
+        rpcError.message === "out_of_stock" || rpcError.message === "wholesale_min_qty" ? rpcError.details : undefined,
       );
     }
     console.error("[pedidos] create_order falló:", rpcError);

@@ -4,6 +4,9 @@ import { can, isOwner, isStaff } from "@/lib/permissions/access";
 export type PanelNavIcon =
   | "home"
   | "orders"
+  | "pos"
+  | "cash"
+  | "invoices"
   | "products"
   | "catalog"
   | "stock"
@@ -34,6 +37,15 @@ export type PanelNavItem = {
 export const PANEL_NAV: PanelNavItem[] = [
   { href: "/panel", label: "Inicio", icon: "home", mobile: true },
   { href: "/pedidos", label: "Pedidos", icon: "orders", permissions: ["gestionar_pedidos"], mobile: true },
+  { href: "/pos", label: "Punto de venta", icon: "pos", permissions: ["usar_pos"], mobile: true, group: "Ventas" },
+  { href: "/pos/caja", label: "Caja", icon: "cash", permissions: ["usar_pos"], group: "Ventas" },
+  {
+    href: "/pos/facturas",
+    label: "Facturas",
+    icon: "invoices",
+    anyPermission: ["usar_pos", "ver_reportes"],
+    group: "Ventas",
+  },
   {
     href: "/inventario/existencias",
     label: "Existencias",
@@ -47,7 +59,6 @@ export const PANEL_NAV: PanelNavItem[] = [
     label: "Productos",
     icon: "products",
     permissions: ["gestionar_productos"],
-    mobile: true,
     group: "Inventario",
   },
   {

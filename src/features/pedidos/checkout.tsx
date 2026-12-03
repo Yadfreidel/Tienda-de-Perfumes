@@ -15,6 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { CartLines } from "@/features/carrito/cart-lines";
 import { cartTotals } from "@/features/carrito/cart-math";
 import { useCart, useHydrated } from "@/features/carrito/store";
+import { pricedWholesale, wholesaleProgress } from "@/features/mayoreo/cart";
+import { useWholesaleCart } from "@/features/mayoreo/store";
 import { statusText } from "@/features/horario/status-banner";
 import { useStoreStatus } from "@/features/horario/status-provider";
 import type { StoreSettings } from "@/features/tienda/types";
@@ -36,10 +38,27 @@ type CheckoutSettings = Pick<
 
 type FieldErrors = Record<string, string>;
 
-export function Checkout({ settings }: { settings: CheckoutSettings }) {
+export function Checkout({
+  settings,
+  kind = "retail",
+  wholesaleMinQty = 1,
+}: {
+  settings: CheckoutSettings;
+  kind?: "retail" | "wholesale";
+  wholesaleMinQty?: number;
+}) {
   const hydrated = useHydrated();
-  const items = useCart((s) => s.items);
-  const clear = useCart((s) => s.clear);
+  const wholesale = kind === "wholesale";
+  const retailItems = useCart((s) => s.items);
+  const retailClear = useCart((s) => s.clear);
+  const wItems = useWholesaleCart((s) => s.items);
+  const wClear = useWholesaleCart((s) => s.clear);
+  const wSetQty = useWholesaleCart((s) => s.setQty);
+  const wRemove = useWholesaleCart((s) => s.remove);
+  const items = wholesale ? pricedWholesale(wItems) : retailItems;
+  const clear = wholesale ? wClear : retailClear;
+  const progress = wholesale ? wholesaleProgress(wItems, wholesaleMinQty) : null;
+  const backHref = wholesale ? "/mayoreo" : "/catalogo";
   const { status, now, hours } = useStoreStatus();
 
   const [method, setMethod] = useState<"pickup" | "delivery">(settings.pickup_enabled ? "pickup" : "delivery");
@@ -53,7 +72,8 @@ export function Checkout({ settings }: { settings: CheckoutSettings }) {
   const zone = settings.shipping_zones.find((z) => z.name === zoneName);
   const totals = cartTotals(items, { method, zone, freeShippingOver: settings.free_shipping_over });
   const closed = status ? !status.abierto : false;
-  const blocked = closed && !(settings.allow_scheduled_orders && scheduled);
+  const belowMin = Boolean(progress && progress.missingForMin > 0);
+  const blocked = (closed && !(settings.allow_scheduled_orders && scheduled)) || belowMin;
   const money = (v: number) => formatMoney(v, settings.currency_symbol);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -74,6 +94,7 @@ export function Checkout({ settings }: { settings: CheckoutSettings }) {
       notes: String(form.get("notes") ?? "") || undefined,
       items: items.map((i) => ({ variant_id: i.variantId, quantity: i.quantity })),
       scheduled: closed && scheduled,
+      kind,
       website: String(form.get("website") ?? ""),
     };
 
@@ -109,7 +130,9 @@ export function Checkout({ settings }: { settings: CheckoutSettings }) {
       };
       if (!res.ok || !json.order) {
         popup?.close();
-        if (json.error === "out_of_stock" && typeof json.issues === "string") {
+        if (json.error === "wholesale_min_qty" && typeof json.issues === "string") {
+          setFormError(`El pedido mayorista mínimo es de ${json.issues} unidades.`);
+        } else if (json.error === "out_of_stock" && typeof json.issues === "string") {
           setFormError(`No hay suficiente existencia de ${json.issues}. Ajusta la cantidad o quítalo del carrito.`);
         } else {
           setFormError(ORDER_ERRORS[json.error ?? "server_error"] ?? ORDER_ERRORS.server_error);
@@ -145,7 +168,7 @@ export function Checkout({ settings }: { settings: CheckoutSettings }) {
           </a>
         </Button>
         <Button asChild variant="ghost">
-          <Link href="/catalogo">Seguir comprando</Link>
+          <Link href={backHref}>Seguir comprando</Link>
         </Button>
       </div>
     );
@@ -159,9 +182,11 @@ export function Checkout({ settings }: { settings: CheckoutSettings }) {
     return (
       <div className="flex flex-col items-center gap-4 py-16 text-center">
         <ShoppingBag className="size-12 text-muted-foreground" />
-        <h1 className="font-heading text-2xl">Tu carrito está vacío</h1>
+        <h1 className="font-heading text-2xl">
+          {wholesale ? "Tu pedido mayorista está vacío" : "Tu carrito está vacío"}
+        </h1>
         <Button asChild>
-          <Link href="/catalogo">Ver catálogo</Link>
+          <Link href={backHref}>{wholesale ? "Ver catálogo mayorista" : "Ver catálogo"}</Link>
         </Button>
       </div>
     );
@@ -181,7 +206,10 @@ export function Checkout({ settings }: { settings: CheckoutSettings }) {
           <h2 id="cart-title" className="mb-1 font-heading text-lg">
             Tu pedido
           </h2>
-          <CartLines currencySymbol={settings.currency_symbol} />
+          <CartLines
+            currencySymbol={settings.currency_symbol}
+            source={wholesale ? { items, setQty: wSetQty, remove: wRemove } : undefined}
+          />
         </section>
 
         <section aria-labelledby="data-title" className="flex flex-col gap-4 rounded-xl border bg-card p-4">
@@ -300,6 +328,16 @@ export function Checkout({ settings }: { settings: CheckoutSettings }) {
       <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
           <h2 className="font-heading text-lg">Resumen</h2>
+          {progress && (
+            <p className="rounded-md bg-muted p-2 text-xs" data-testid="wholesale-progress">
+              {progress.units} unidades · precio mayorista según el total del pedido.
+              {progress.missingForMin > 0
+                ? ` Faltan ${progress.missingForMin} para el mínimo de ${progress.minQty}.`
+                : progress.nextThreshold
+                  ? ` Con ${progress.nextThreshold} o más bajas a la siguiente escala.`
+                  : ""}
+            </p>
+          )}
           <dl className="grid gap-2 text-sm">
             <div className="flex justify-between">
               <dt>Subtotal</dt>
@@ -364,7 +402,13 @@ export function Checkout({ settings }: { settings: CheckoutSettings }) {
           data-testid="send-order"
         >
           {submitting ? <Loader2 className="size-5 animate-spin" /> : <WhatsAppIcon className="size-5" />}
-          {blocked ? "Tienda cerrada" : "Enviar pedido por WhatsApp"}
+          {belowMin
+            ? `Mínimo ${progress?.minQty} unidades`
+            : blocked
+              ? "Tienda cerrada"
+              : wholesale
+                ? "Enviar pedido mayorista por WhatsApp"
+                : "Enviar pedido por WhatsApp"}
         </Button>
         <p className="text-center text-xs text-muted-foreground">
           Se abrirá WhatsApp con tu pedido listo para enviar. Precios confirmados al registrar el pedido.

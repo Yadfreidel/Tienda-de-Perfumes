@@ -70,3 +70,20 @@ describe("buildWhatsAppUrl", () => {
     expect(url).toBe("https://wa.me/18090000000?text=Hola%20%26%20adi%C3%B3s%0ATotal%3A%20RD%24%205");
   });
 });
+
+describe("pedido mayorista", () => {
+  it("lo indica en la primera línea", () => {
+    const msg = buildOrderMessage({
+      number: "L7-000300",
+      kind: "wholesale",
+      customer_name: "Perfumería El Sol",
+      customer_phone: "8095550303",
+      delivery_method: "pickup",
+      subtotal: 9000,
+      shipping_cost: 0,
+      total: 9000,
+      items: [{ product_name: "Oud", variant_label: "100 ml", quantity: 6, unit_price: 1500, line_total: 9000 }],
+    });
+    expect(msg.split("\n")[0]).toBe("Nuevo pedido mayorista L7-000300");
+  });
+});

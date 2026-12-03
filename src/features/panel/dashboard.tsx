@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Boxes, ClipboardList, Package, Palette, Ship } from "lucide-react";
+import { ArrowRight, Boxes, ClipboardList, Package, Palette, ScanBarcode, Ship } from "lucide-react";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InventoryAlerts } from "@/features/inventario/inventory-alerts";
@@ -49,6 +49,7 @@ export function Dashboard() {
   });
 
   const shortcuts = [
+    { href: "/pos", label: "Punto de venta", icon: ScanBarcode, ok: can(access, "usar_pos") },
     { href: "/pedidos", label: "Pedidos", icon: ClipboardList, ok: canOrders },
     { href: "/inventario/productos", label: "Productos", icon: Package, ok: can(access, "gestionar_productos") },
     {

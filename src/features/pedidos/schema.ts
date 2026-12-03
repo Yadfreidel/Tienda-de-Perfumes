@@ -31,6 +31,7 @@ export const orderRequestSchema = z
       .min(1, "Tu carrito está vacío")
       .max(50, "Demasiados productos en un pedido"),
     scheduled: z.boolean().optional(),
+    kind: z.enum(["retail", "wholesale"]).optional(),
     // Trampa para bots: debe llegar vacío.
     website: z.string().max(0).optional(),
   })
@@ -46,6 +47,7 @@ export type OrderRequest = z.infer<typeof orderRequestSchema>;
 export type CreatedOrder = {
   id: string;
   number: string;
+  kind?: "retail" | "wholesale";
   customer_name: string;
   customer_phone: string;
   delivery_method: "pickup" | "delivery";
@@ -80,6 +82,9 @@ export const ORDER_ERRORS: Record<string, string> = {
   unavailable_items: "Algún producto de tu carrito ya no está disponible. Actualiza tu carrito.",
   out_of_stock: "No hay suficiente existencia de algún producto. Ajusta la cantidad o quítalo del carrito.",
   scheduled_not_allowed: "No aceptamos pedidos programados en este momento.",
+  wholesale_min_qty: "Tu pedido mayorista no llega a la cantidad mínima.",
+  wholesale_not_allowed:
+    "Los precios mayoristas son para clientes mayoristas aprobados. Inicia sesión o solicita tu cuenta.",
   rate_limited: "Has enviado varios pedidos seguidos. Espera unos minutos e inténtalo de nuevo.",
   closed: "La tienda está cerrada. Podrás enviar tu pedido cuando abramos.",
   invalid_request: "Revisa los datos del pedido.",

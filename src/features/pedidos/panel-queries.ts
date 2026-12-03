@@ -26,13 +26,14 @@ export type OrderRow = Pick<
   | "total"
   | "scheduled"
   | "created_at"
+  | "invoice_id"
 >;
 
 export async function fetchOrders(params: { status: OrderStatus | "all" | "open"; search: string; page: number }) {
   let q = getBrowserSupabase()
     .from("orders")
     .select(
-      "id, number, status, customer_name, customer_phone, delivery_method, delivery_zone, delivery_address, notes, subtotal, shipping_cost, total, scheduled, created_at",
+      "id, number, status, customer_name, customer_phone, delivery_method, delivery_zone, delivery_address, notes, subtotal, shipping_cost, total, scheduled, created_at, invoice_id",
       { count: "exact" },
     )
     .order("created_at", { ascending: false });

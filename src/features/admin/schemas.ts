@@ -78,6 +78,10 @@ export const storeSettingsSchema = z.object({
   policy_terms: text(4000),
   wholesale_min_qty: z.coerce.number().int().min(1).max(1000),
   wholesale_public: z.boolean(),
+  tax_rate: z.coerce.number().min(0, "ITBIS inválido").max(100, "ITBIS inválido"),
+  prices_include_tax: z.boolean(),
+  ticket_width: z.union([z.literal(58), z.literal(80)]),
+  ticket_footer: text(200),
 });
 
 export type StoreSettingsInput = z.input<typeof storeSettingsSchema>;

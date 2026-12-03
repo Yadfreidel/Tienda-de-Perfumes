@@ -37,6 +37,10 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   currency_symbol: "RD$",
   timezone: "America/Santo_Domingo",
   wholesale_min_qty: 6,
+  tax_rate: 18,
+  prices_include_tax: true,
+  ticket_width: 80,
+  ticket_footer: "Gracias por su compra. The Art of Presence.",
   wholesale_public: false,
   manual_override: "auto",
   allow_scheduled_orders: false,
@@ -96,6 +100,10 @@ export function normalizeSettings(row: Tables<"store_settings"> | null): StoreSe
     timezone: row.timezone,
     wholesale_min_qty: row.wholesale_min_qty,
     wholesale_public: row.wholesale_public,
+    tax_rate: Number(row.tax_rate ?? 18),
+    prices_include_tax: row.prices_include_tax ?? true,
+    ticket_width: row.ticket_width === 58 ? 58 : 80,
+    ticket_footer: strOrNull(row.ticket_footer),
     manual_override: (["auto", "open", "closed"].includes(row.manual_override)
       ? row.manual_override
       : "auto") as StoreSettings["manual_override"],

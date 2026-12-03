@@ -150,3 +150,19 @@ export async function errorOf(promise: Promise<unknown>): Promise<string | null>
     return (error as Error).message;
   }
 }
+
+/** Cambia de usuario dentro de una transacción abierta con as(db, "postgres", …). */
+export async function become(tx: Transaction, role: Exclude<Role, "anon"> | "postgres" | "anon") {
+  await tx.exec(`reset role`);
+  if (role === "postgres") {
+    await tx.query(`select set_config('request.jwt.claim.sub', '', true)`);
+    return;
+  }
+  if (role === "anon") {
+    await tx.query(`select set_config('request.jwt.claim.sub', '', true)`);
+    await tx.exec(`set local role anon`);
+    return;
+  }
+  await tx.exec(`set local role authenticated`);
+  await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [TEST_USERS[role]]);
+}

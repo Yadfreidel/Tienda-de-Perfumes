@@ -61,6 +61,10 @@ export type StoreSettings = {
   timezone: string;
   wholesale_min_qty: number;
   wholesale_public: boolean;
+  tax_rate: number;
+  prices_include_tax: boolean;
+  ticket_width: 58 | 80;
+  ticket_footer: string | null;
   manual_override: ManualOverride;
   allow_scheduled_orders: boolean;
   pickup_enabled: boolean;

@@ -9,6 +9,7 @@ import { ImageUpload } from "@/components/image-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -81,6 +82,7 @@ function Inner({ initial }: { initial: StoreSettings }) {
           <TabsTrigger value="contenido">Portada</TabsTrigger>
           <TabsTrigger value="politicas">Políticas</TabsTrigger>
           <TabsTrigger value="mayoreo">Mayoreo</TabsTrigger>
+          <TabsTrigger value="facturacion">Facturación</TabsTrigger>
         </TabsList>
 
         <TabsContent value="negocio" className="mt-4 grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2">
@@ -362,6 +364,43 @@ function Inner({ initial }: { initial: StoreSettings }) {
           </label>
           <p className="text-xs text-muted-foreground sm:col-span-2">
             El catálogo y las cuentas mayoristas llegan en la Fase 4.
+          </p>
+        </TabsContent>
+        <TabsContent value="facturacion" className="mt-4 grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2">
+          <Field label="ITBIS (%)" hint="Se desglosa en cada factura.">
+            <Input
+              className="h-11"
+              inputMode="decimal"
+              value={String(s.tax_rate)}
+              onChange={(e) => set("tax_rate", Number(e.target.value.replace(",", ".")) || 0)}
+            />
+          </Field>
+          <label className="flex min-h-11 items-center justify-between gap-3 rounded-lg border p-3 text-sm">
+            <span>
+              Los precios ya incluyen ITBIS
+              <span className="block text-xs text-muted-foreground">
+                Si lo desactivas, el impuesto se suma al total de la factura.
+              </span>
+            </span>
+            <Switch checked={s.prices_include_tax} onCheckedChange={(v) => set("prices_include_tax", v)} />
+          </label>
+          <Field label="Ancho de la impresora de tickets">
+            <Select value={String(s.ticket_width)} onValueChange={(v) => set("ticket_width", v === "58" ? 58 : 80)}>
+              <SelectTrigger className="h-11 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="80">80 mm</SelectItem>
+                <SelectItem value="58">58 mm</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Mensaje al pie del ticket">
+            <Input className="h-11" maxLength={200} {...text("ticket_footer")} />
+          </Field>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Los comprobantes fiscales (NCF / e-CF) se integrarán más adelante con un proveedor autorizado; las facturas
+            ya guardan el RNC del cliente y el tipo de comprobante.
           </p>
         </TabsContent>
       </Tabs>
