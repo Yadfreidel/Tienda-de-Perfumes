@@ -1,0 +1,104 @@
+/**
+ * POST /api/pedidos: crea un pedido web.
+ * 1) valida con Zod, 2) comprueba el horario (misma función que la interfaz),
+ * 3) llama a create_order con la llave de servidor; la base recalcula precios
+ *    y aplica el límite de intentos.
+ */
+import { getStoreStatus } from "@/features/horario/store-status";
+import { orderRequestSchema, type CreatedOrder } from "@/features/pedidos/schema";
+import { getHours, getStoreSettings } from "@/features/tienda/data";
+import { isSupabaseConfigured } from "@/lib/env";
+import { clientIpHash } from "@/lib/ip-hash";
+import { getAdminSupabase } from "@/lib/supabase/admin";
+import { getServerSupabase } from "@/lib/supabase/server";
+
+const KNOWN_ERRORS = new Set([
+  "invalid_name",
+  "invalid_phone",
+  "invalid_notes",
+  "invalid_address",
+  "invalid_zone",
+  "invalid_delivery_method",
+  "pickup_disabled",
+  "delivery_disabled",
+  "invalid_items",
+  "unavailable_items",
+  "out_of_stock",
+  "scheduled_not_allowed",
+  "rate_limited",
+]);
+
+function error(code: string, status: number, issues?: unknown) {
+  return Response.json({ error: code, issues }, { status });
+}
+
+export async function POST(request: Request) {
+  if (!isSupabaseConfigured) return error("server_error", 503);
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return error("invalid_request", 400);
+  }
+
+  const parsed = orderRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return error(
+      "invalid_request",
+      400,
+      parsed.error.issues.map((i) => ({ path: i.path, message: i.message })),
+    );
+  }
+  const order = parsed.data;
+  // Campo trampa lleno = bot. Se responde como error genérico.
+  if (order.website) return error("invalid_request", 400);
+
+  const [hours, settings] = await Promise.all([getHours(), getStoreSettings()]);
+  const status = getStoreStatus({
+    now: new Date(),
+    weekly: hours.weekly,
+    specialDays: hours.specialDays,
+    override: hours.override,
+    timeZone: hours.timeZone,
+  });
+  const scheduled = !status.abierto;
+  if (scheduled && !(order.scheduled && settings.allow_scheduled_orders)) {
+    return error("closed", 409);
+  }
+
+  let userId: string | null = null;
+  try {
+    const supabase = await getServerSupabase();
+    const { data } = await supabase.auth.getClaims();
+    userId = (data?.claims?.sub as string | undefined) ?? null;
+  } catch {
+    userId = null;
+  }
+
+  const { data, error: rpcError } = await getAdminSupabase().rpc("create_order", {
+    p_payload: {
+      customer: order.customer,
+      delivery: order.delivery,
+      notes: order.notes ?? null,
+      items: order.items,
+      scheduled,
+      ip_hash: clientIpHash(request),
+      user_id: userId,
+    },
+  });
+
+  if (rpcError) {
+    if (KNOWN_ERRORS.has(rpcError.message)) {
+      return error(
+        rpcError.message,
+        rpcError.message === "rate_limited" ? 429 : 422,
+        rpcError.message === "out_of_stock" ? rpcError.details : undefined,
+      );
+    }
+    console.error("[pedidos] create_order falló:", rpcError);
+    return error("server_error", 500);
+  }
+
+  return Response.json({ order: data as CreatedOrder }, { status: 201 });
+}

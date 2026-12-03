@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Limen 7 Fragrances
 
-## Getting Started
+Tienda en línea (detalle y mayoreo), pedidos por WhatsApp y panel de administración.
+Más adelante: punto de venta (POS) e inventario por lotes.
 
-First, run the development server:
+**Stack:** Next.js 16 (App Router, Cache Components) · TypeScript estricto · Tailwind 4 + shadcn/ui ·
+Supabase (Postgres, Auth, Storage, RLS, RPC, Realtime) · Zod · TanStack Query · Zustand ·
+Vitest · Playwright.
+
+## Requisitos
+
+- Node.js 22 o superior
+- Un proyecto de Supabase en la nube. No hace falta Docker: las pruebas de base de datos
+  usan PGlite.
+
+## Puesta en marcha
 
 ```bash
+npm install
+cp .env.example .env.local      # completa las llaves (ver comentarios del archivo)
+npx supabase login              # pide un token personal de Supabase
+npx supabase link --project-ref <ref-del-proyecto>
+npx supabase db push --include-seed   # aplica migraciones + datos provisionales
+npm run db:types                # genera los tipos desde la base real
+npm run setup:dev               # usuarios de prueba por rol + logo (SOLO desarrollo)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sin `.env.local` la app compila y abre, pero muestra datos vacíos.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Script                                  | Qué hace                                                       |
+| --------------------------------------- | -------------------------------------------------------------- |
+| `npm run dev` / `build` / `start`       | Desarrollo / compilación / servidor de producción              |
+| `npm run lint` · `typecheck` · `format` | Calidad de código                                              |
+| `npm test`                              | Pruebas unitarias + base de datos (PGlite, sin red)            |
+| `npm run test:integration`              | RLS contra Supabase real (necesita `.env.local`)               |
+| `npm run e2e`                           | Playwright en 375 px y 1440 px (antes ejecuta `npm run build`) |
+| `npm run db:types:local`                | Tipos generados desde las migraciones, sin conexión            |
+| `npm run db:types`                      | Tipos generados desde el proyecto enlazado                     |
+| `npm run db:push`                       | Aplica las migraciones pendientes al proyecto enlazado         |
+| `npm run setup:dev`                     | Crea los usuarios de prueba y sube el logo                     |
 
-## Learn More
+## Estructura
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/app/(tienda)     Tienda pública: inicio, catálogo, producto, carrito, contacto, cuenta
+src/app/(auth)       Ingresar, registro, recuperar contraseña
+src/app/(panel)      Panel: resumen, pedidos, productos, catálogo, tienda, horario, tema, usuarios
+src/app/api/pedidos  Única vía para crear pedidos (valida y llama a create_order)
+src/features/*       Lógica por dominio (carrito, horario, pedidos, tema, usuarios…)
+src/lib/*            Supabase, permisos, formatos (dinero, fechas, teléfono)
+supabase/migrations  Esquema versionado; nunca cambies la base a mano
+supabase/seed.sql    Datos provisionales (productos ficticios)
+tests/db             RLS y funciones SQL sobre PGlite
+tests/integration    RLS sobre Supabase real
+tests/e2e            Playwright
+docs/                Decisiones, tablas y respaldos
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Inventario (Fase 2)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+En el panel, grupo **Inventario**:
 
-## Deploy on Vercel
+- **Existencias**: frascos disponibles por lote, ajustes con motivo, conteo físico, mínimo para alertas.
+- **Compras y contenedores**: suplidor, moneda, tasa, costos de importación; al recibir se crean los lotes con su
+  costo real.
+- **Suplidores**, **Historial de costos** (gráfica, alertas de aumento, precio sugerido) e **Importar inventario**
+  (Excel/CSV, fotos en lote nombradas por SKU, reversible).
+- **Lista de espera**: clientes que pidieron aviso de un producto agotado; se avisa por WhatsApp.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+La tienda muestra "Agotado" y el filtro "Solo disponibles". Los costos solo los ve quien tiene `ver_costos`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Roles
+
+| Rol           | Nivel | Puede                                         |
+| ------------- | ----- | --------------------------------------------- |
+| Cliente       | 10    | Comprar y ver sus pedidos                     |
+| Mayorista     | 20    | Precios por volumen                           |
+| Cajero        | 30    | Pedidos y POS (permisos finos configurables)  |
+| Administrador | 40    | Catálogo, tienda, tema, usuarios hasta cajero |
+| Propietario   | 50    | Todo, incluido crear o quitar administradores |
+
+Además del rol, se pueden conceder permisos extra a cada usuario en **Admin → Usuarios**.
+
+## Seguridad
+
+- La llave secreta (`SUPABASE_SECRET_KEY`) solo se usa en el servidor
+  ([src/lib/supabase/admin.ts](src/lib/supabase/admin.ts)) y nunca va al repositorio.
+- Todas las tablas tienen RLS. Los precios de los pedidos los recalcula la base de datos.
+- Hay un límite de pedidos por IP (con hash) y por teléfono.
+
+Más detalle en [docs/decisiones.md](docs/decisiones.md).
