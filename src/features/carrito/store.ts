@@ -12,11 +12,12 @@ import { addItem, setQuantity, type CartItem } from "./cart-math";
 type CartState = {
   items: CartItem[];
   open: boolean;
+  confirmation: string | null;
   add: (item: CartItem) => void;
   setQty: (variantId: string, qty: number) => void;
   remove: (variantId: string) => void;
   clear: () => void;
-  setOpen: (open: boolean) => void;
+  setOpen: (open: boolean, confirmation?: string) => void;
   /** Actualiza precio/nombre si cambiaron en el catálogo. */
   refresh: (updates: Pick<CartItem, "variantId" | "unitPrice" | "name">[]) => void;
 };
@@ -26,11 +27,12 @@ export const useCart = create<CartState>()(
     (set) => ({
       items: [],
       open: false,
+      confirmation: null,
       add: (item) => set((s) => ({ items: addItem(s.items, item) })),
       setQty: (variantId, qty) => set((s) => ({ items: setQuantity(s.items, variantId, qty) })),
       remove: (variantId) => set((s) => ({ items: setQuantity(s.items, variantId, 0) })),
       clear: () => set({ items: [] }),
-      setOpen: (open) => set({ open }),
+      setOpen: (open, confirmation) => set({ open, confirmation: confirmation ?? null }),
       refresh: (updates) =>
         set((s) => ({
           items: s.items.map((i) => {

@@ -32,9 +32,16 @@ export function AddToCartButton({
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        const quantity = () =>
+          useCart.getState().items.find((line) => line.variantId === item.variantId)?.quantity ?? 0;
+        const previousQuantity = quantity();
         add(item);
-        if (openCart) setOpen(true);
-        else toast.success(`${item.name} agregado al carrito`);
+        if (openCart) {
+          e.currentTarget.focus({ preventScroll: true });
+          setOpen(true, quantity() > previousQuantity ? `${item.name} · ${item.variantLabel}` : undefined);
+        } else {
+          toast.success(`${item.name} agregado al carrito`);
+        }
       }}
     >
       {size === "lg" ? <ShoppingBag className="size-4" /> : <Plus className="size-4" />}

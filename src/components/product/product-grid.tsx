@@ -6,15 +6,23 @@ export function ProductGrid({
   products,
   currencySymbol,
   priorityCount = 4,
+  catalog = false,
 }: {
   products: CatalogProduct[];
   currencySymbol: string;
   priorityCount?: number;
+  catalog?: boolean;
 }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
       {products.map((p, i) => (
-        <ProductCard key={p.id} product={p} currencySymbol={currencySymbol} priority={i < priorityCount} />
+        <ProductCard
+          key={p.id}
+          product={p}
+          currencySymbol={currencySymbol}
+          priority={i < priorityCount}
+          catalog={catalog}
+        />
       ))}
     </div>
   );

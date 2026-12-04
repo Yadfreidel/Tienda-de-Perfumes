@@ -22,6 +22,7 @@ import { useStoreStatus } from "@/features/horario/status-provider";
 import type { StoreSettings } from "@/features/tienda/types";
 import { buildOrderMessage, buildWhatsAppUrl } from "@/features/whatsapp/order-message";
 import { formatMoney } from "@/lib/format/money";
+import { cn } from "@/lib/utils";
 import { ORDER_ERRORS, orderRequestSchema, type CreatedOrder } from "./schema";
 
 type CheckoutSettings = Pick<
@@ -200,7 +201,14 @@ export function Checkout({
     ) : null;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-8 lg:grid-cols-[1fr_400px]">
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className={cn(
+        "grid gap-8 lg:grid-cols-[1fr_400px]",
+        !wholesale && "grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]",
+      )}
+    >
       <div className="flex flex-col gap-6">
         <section aria-labelledby="cart-title" className="rounded-xl border bg-card p-4">
           <h2 id="cart-title" className="mb-1 font-heading text-lg">
@@ -212,8 +220,11 @@ export function Checkout({
           />
         </section>
 
-        <section aria-labelledby="data-title" className="flex flex-col gap-4 rounded-xl border bg-card p-4">
-          <h2 id="data-title" className="font-heading text-lg">
+        <section
+          aria-labelledby="data-title"
+          className={cn("flex flex-col gap-4 rounded-xl border bg-card p-4", !wholesale && "sm:p-6")}
+        >
+          <h2 id="data-title" className={cn("font-heading text-lg", !wholesale && "border-b pb-3 text-xl")}>
             Tus datos
           </h2>
           <div className="grid gap-2">
@@ -258,8 +269,11 @@ export function Checkout({
           </div>
         </section>
 
-        <section aria-labelledby="delivery-title" className="flex flex-col gap-4 rounded-xl border bg-card p-4">
-          <h2 id="delivery-title" className="font-heading text-lg">
+        <section
+          aria-labelledby="delivery-title"
+          className={cn("flex flex-col gap-4 rounded-xl border bg-card p-4", !wholesale && "sm:p-6")}
+        >
+          <h2 id="delivery-title" className={cn("font-heading text-lg", !wholesale && "border-b pb-3 text-xl")}>
             Entrega
           </h2>
           <RadioGroup
@@ -269,12 +283,22 @@ export function Checkout({
             aria-label="Tipo de entrega"
           >
             {settings.pickup_enabled && (
-              <Label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-3 has-[[data-state=checked]]:border-primary">
+              <Label
+                className={cn(
+                  "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-3 has-[[data-state=checked]]:border-primary",
+                  !wholesale && "has-[[data-state=checked]]:bg-primary/10",
+                )}
+              >
                 <RadioGroupItem value="pickup" id="pickup" /> Retiro en tienda
               </Label>
             )}
             {settings.delivery_enabled && (
-              <Label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-3 has-[[data-state=checked]]:border-primary">
+              <Label
+                className={cn(
+                  "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-3 has-[[data-state=checked]]:border-primary",
+                  !wholesale && "has-[[data-state=checked]]:bg-primary/10",
+                )}
+              >
                 <RadioGroupItem value="delivery" id="delivery" /> Envío a domicilio
               </Label>
             )}
@@ -288,7 +312,11 @@ export function Checkout({
                 <div className="grid gap-2">
                   <Label htmlFor="zone">Zona de envío</Label>
                   <Select value={zoneName} onValueChange={setZoneName}>
-                    <SelectTrigger id="zone" className="h-11 w-full" aria-invalid={Boolean(errors["delivery.zone"])}>
+                    <SelectTrigger
+                      id="zone"
+                      className={cn("h-11 w-full", !wholesale && "min-w-0")}
+                      aria-invalid={Boolean(errors["delivery.zone"])}
+                    >
                       <SelectValue placeholder="Elige tu zona" />
                     </SelectTrigger>
                     <SelectContent>
@@ -326,8 +354,10 @@ export function Checkout({
       </div>
 
       <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-        <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
-          <h2 className="font-heading text-lg">Resumen</h2>
+        <div
+          className={cn("flex flex-col gap-3 rounded-xl border bg-card p-4", !wholesale && "border-primary/25 sm:p-6")}
+        >
+          <h2 className={cn("font-heading text-lg", !wholesale && "mb-1 text-xl")}>Resumen</h2>
           {progress && (
             <p className="rounded-md bg-muted p-2 text-xs" data-testid="wholesale-progress">
               {progress.units} unidades · precio mayorista según el total del pedido.
@@ -339,14 +369,14 @@ export function Checkout({
             </p>
           )}
           <dl className="grid gap-2 text-sm">
-            <div className="flex justify-between">
+            <div className={cn("flex justify-between", !wholesale && "flex-wrap gap-x-3")}>
               <dt>Subtotal</dt>
               <dd className="tabular-nums" data-testid="checkout-subtotal">
                 {money(totals.subtotal)}
               </dd>
             </div>
             {method === "delivery" && (
-              <div className="flex justify-between">
+              <div className={cn("flex justify-between", !wholesale && "flex-wrap gap-x-3")}>
                 <dt>Envío</dt>
                 <dd className="tabular-nums">
                   {!zone && settings.shipping_zones.length > 0
@@ -357,7 +387,12 @@ export function Checkout({
                 </dd>
               </div>
             )}
-            <div className="flex justify-between border-t pt-2 text-base font-semibold">
+            <div
+              className={cn(
+                "flex justify-between border-t pt-2 text-base font-semibold",
+                !wholesale && "flex-wrap items-baseline gap-x-3 pt-3 text-lg",
+              )}
+            >
               <dt>Total</dt>
               <dd className="tabular-nums" data-testid="checkout-total">
                 {money(totals.total)}
@@ -399,7 +434,7 @@ export function Checkout({
         <Button
           type="submit"
           size="lg"
-          className="min-h-12 w-full gap-2 text-base"
+          className={cn("min-h-12 w-full gap-2 text-base", !wholesale && "h-auto py-2 whitespace-normal")}
           disabled={submitting || blocked || !status}
           data-testid="send-order"
         >

@@ -21,7 +21,7 @@ export function CartLines({
   source,
 }: {
   currencySymbol: string;
-  onNavigate?: () => void;
+  onNavigate?: (href: string) => void;
   source?: LinesSource;
 }) {
   const retailItems = useCart((s) => s.items);
@@ -37,7 +37,7 @@ export function CartLines({
         <li key={item.variantId} className="flex gap-3 py-3" data-testid="cart-line">
           <Link
             href={`/producto/${item.productSlug}`}
-            onClick={onNavigate}
+            onNavigate={onNavigate ? () => onNavigate(`/producto/${item.productSlug}`) : undefined}
             className="w-16 shrink-0 overflow-hidden rounded-lg sm:w-20"
           >
             <ProductImage src={item.imageUrl} alt={item.name} sizes="80px" />
@@ -61,7 +61,11 @@ export function CartLines({
                 <Trash2 className="size-4" />
               </Button>
             </div>
-            <div className="flex items-center justify-between gap-2">
+            <div
+              className={
+                source ? "flex items-center justify-between gap-2" : "flex flex-wrap items-center justify-between gap-2"
+              }
+            >
               <div className="flex items-center rounded-lg border" role="group" aria-label="Cantidad">
                 <Button
                   type="button"

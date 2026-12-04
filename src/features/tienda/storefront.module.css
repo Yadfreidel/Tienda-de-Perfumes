@@ -297,6 +297,20 @@
   box-shadow: 0 0 20px var(--l7-glow);
 }
 
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .storefront .catalog :global([data-testid="product-card"]) {
+    transition:
+      translate 200ms ease,
+      box-shadow 200ms ease,
+      border-color 200ms ease;
+  }
+
+  .storefront .catalog :global([data-testid="product-card"]):is(:hover, :focus-within) {
+    translate: 0 -4px;
+    box-shadow: 0 8px 20px var(--l7-glow);
+  }
+}
+
 .storefront :global([data-testid="product-card"] h3) {
   font-size: clamp(1.15rem, 1rem + 0.65vw, 1.65rem);
   font-weight: 700;

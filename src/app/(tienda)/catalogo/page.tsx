@@ -52,7 +52,7 @@ async function CatalogResults({ searchParams }: { searchParams: PageProps<"/cata
             </Button>
           </div>
         ) : (
-          <ProductGrid products={catalog.products} currencySymbol={settings.currency_symbol} />
+          <ProductGrid products={catalog.products} currencySymbol={settings.currency_symbol} catalog />
         )}
         {catalog.pages > 1 && (
           <nav aria-label="Paginación" className="flex items-center justify-center gap-2">

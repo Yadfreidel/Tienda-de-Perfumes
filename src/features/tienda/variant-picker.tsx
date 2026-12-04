@@ -21,7 +21,7 @@ export function VariantPicker({ product, currencySymbol }: { product: CatalogPro
   const group = (title: string, list: typeof product.variants) =>
     list.length > 0 && (
       <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm font-medium">{title}</legend>
+        <legend className="mb-2 text-sm font-semibold">{title}</legend>
         <div className="flex flex-wrap gap-2">
           {list.map((v) => (
             <button
@@ -32,7 +32,7 @@ export function VariantPicker({ product, currencySymbol }: { product: CatalogPro
               className={cn(
                 "flex min-h-11 min-w-24 flex-col items-center justify-center rounded-lg border px-4 py-2 text-sm transition-colors",
                 v.id === variantId
-                  ? "border-primary bg-primary/10 text-foreground"
+                  ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary"
                   : "text-muted-foreground hover:border-primary/50",
                 !v.in_stock && "border-dashed",
               )}
@@ -48,13 +48,16 @@ export function VariantPicker({ product, currencySymbol }: { product: CatalogPro
     );
 
   return (
-    <div className="flex flex-col gap-5">
+    <section
+      aria-label="Opciones de compra"
+      className="flex min-w-0 flex-col gap-5 rounded-2xl border bg-card p-4 sm:p-6"
+    >
       {variant && (
         <Price
           amount={variant.retail_price}
           compareAt={variant.compare_at_price}
           symbol={currencySymbol}
-          className="text-2xl"
+          className="text-3xl sm:text-4xl"
         />
       )}
       {group("Frasco", bottles)}
@@ -68,38 +71,43 @@ export function VariantPicker({ product, currencySymbol }: { product: CatalogPro
         <WaitlistForm key={variant.id} variantId={variant.id} label={`${product.name} ${variantLabel(variant)}`} />
       )}
       {variant?.in_stock && (
-        <div className="flex gap-3">
-          <div className="flex items-center rounded-lg border" role="group" aria-label="Cantidad">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-12"
-              onClick={() => setQty((q) => clampQuantity(q - 1))}
-              aria-label="Restar uno"
-            >
-              <Minus className="size-4" />
-            </Button>
-            <span className="w-10 text-center tabular-nums" aria-live="polite">
-              {qty}
+        <div className="flex flex-wrap items-end gap-3 border-t pt-4">
+          <div className="grid gap-2">
+            <span id="purchase-quantity" className="text-sm font-semibold">
+              Cantidad
             </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-12"
-              onClick={() => setQty((q) => clampQuantity(q + 1))}
-              aria-label="Sumar uno"
-            >
-              <Plus className="size-4" />
-            </Button>
+            <div className="flex items-center rounded-lg border" role="group" aria-labelledby="purchase-quantity">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-12"
+                onClick={() => setQty((q) => clampQuantity(q - 1))}
+                aria-label="Restar uno"
+              >
+                <Minus className="size-4" />
+              </Button>
+              <span className="w-10 text-center tabular-nums" aria-live="polite">
+                {qty}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-12"
+                onClick={() => setQty((q) => clampQuantity(q + 1))}
+                aria-label="Sumar uno"
+              >
+                <Plus className="size-4" />
+              </Button>
+            </div>
           </div>
           <AddToCartButton
             item={toCartItem(product, variant, qty)}
             size="lg"
             label="Agregar al carrito"
-            className="min-h-12 flex-1 text-base"
+            className="min-h-12 grow text-base"
           />
         </div>
       )}
-    </div>
+    </section>
   );
 }

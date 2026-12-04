@@ -12,10 +12,12 @@ export function ProductCard({
   product,
   currencySymbol,
   priority = false,
+  catalog = false,
 }: {
   product: CatalogProduct;
   currencySymbol: string;
   priority?: boolean;
+  catalog?: boolean;
 }) {
   const variant = defaultVariant(product);
   const notes = [...product.notes_top, ...product.notes_heart].slice(0, 3);
@@ -36,7 +38,7 @@ export function ProductCard({
             brand={product.brand_name}
             priority={priority}
             className={cn(
-              "transition-transform duration-500 group-hover:scale-[1.03]",
+              !catalog && "transition-transform duration-500 group-hover:scale-[1.03]",
               soldOut && "opacity-60 grayscale",
             )}
           />
@@ -77,6 +79,11 @@ export function ProductCard({
               />
             )}
           </div>
+          {catalog && (
+            <span className="pt-1 text-xs font-medium text-primary underline-offset-4 group-hover:underline motion-safe:transition-opacity motion-safe:duration-200 pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100">
+              Ver detalles
+            </span>
+          )}
         </div>
       </Link>
       {variant && (
@@ -86,7 +93,15 @@ export function ProductCard({
               <Link href={`/producto/${product.slug}`}>Avísame</Link>
             </Button>
           ) : (
-            <AddToCartButton item={toCartItem(product, variant)} className="w-full" />
+            <AddToCartButton
+              item={toCartItem(product, variant)}
+              label={catalog ? `Agregar ${variantLabel(variant)}` : undefined}
+              className={cn(
+                "w-full",
+                catalog &&
+                  "h-auto px-2 py-2 text-xs whitespace-normal motion-safe:transition-[opacity,background-color] motion-safe:duration-200 motion-reduce:transition-none pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-focus-within:pointer-events-auto pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:pointer-events-auto pointer-fine:group-hover:opacity-100",
+              )}
+            />
           )}
         </div>
       )}
