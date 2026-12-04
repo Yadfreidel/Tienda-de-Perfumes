@@ -1,24 +1,8 @@
-.shell {
-  --background: #16181d;
-  --card: #20232a;
-  --popover: #20232a;
-  --foreground: #f4f5f7;
-  --card-foreground: var(--foreground);
-  --popover-foreground: var(--foreground);
-  --muted: #292d35;
-  --muted-foreground: #b9c1cd;
-  --secondary: #30353e;
-  --secondary-foreground: var(--foreground);
-  --accent: #343b46;
-  --accent-foreground: var(--foreground);
-  --border: #3d4552;
-  --input: var(--border);
-  --ring: #9db2cf;
-  --app-font-heading: var(--app-font-body);
-  --button-bg: var(--primary);
-  color-scheme: dark;
-}
-
+/*
+ * Panel de administración.
+ * Los colores, el tipo de letra y los botones salen del tema
+ * (Admin → Marca y colores): no pongas colores fijos aquí.
+ */
 .shell :is(h1, h2, h3) {
   letter-spacing: normal;
 }
