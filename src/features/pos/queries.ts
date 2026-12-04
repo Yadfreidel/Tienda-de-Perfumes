@@ -178,3 +178,31 @@ export async function fetchOrderForPos(id: string) {
   if (error) throw error;
   return data;
 }
+
+export type CustomerCredit = {
+  /** null = sin tope; 0 = sin crédito. */
+  limit: number | null;
+  balance: number;
+  overdue: number;
+  /** null = sin tope. */
+  available: number | null;
+};
+
+/** Crédito del cliente elegido en el ticket (la base vuelve a validar al facturar). */
+export async function fetchCustomerCredit(customerId: string): Promise<CustomerCredit> {
+  const supabase = getBrowserSupabase();
+  const [c, r] = await Promise.all([
+    supabase.from("customers").select("credit_limit").eq("id", customerId).maybeSingle(),
+    supabase.from("customer_receivables").select("balance, overdue").eq("customer_id", customerId).maybeSingle(),
+  ]);
+  if (c.error) throw c.error;
+  const limit =
+    c.data?.credit_limit === null || c.data?.credit_limit === undefined ? null : Number(c.data.credit_limit);
+  const balance = Number(r.data?.balance ?? 0);
+  return {
+    limit,
+    balance,
+    overdue: Number(r.data?.overdue ?? 0),
+    available: limit === null ? null : Math.max(limit - balance, 0),
+  };
+}

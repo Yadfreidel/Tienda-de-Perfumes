@@ -49,3 +49,6 @@ supabase/.branches/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# SQL generado para pegar en el editor de Supabase
+supabase/editor-sql/

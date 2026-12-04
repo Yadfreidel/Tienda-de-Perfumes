@@ -41,6 +41,11 @@ export function StoreFooter({ settings, logoUrl }: { settings: StoreSettings; lo
               </Link>
             </li>
             <li>
+              <Link className="hover:text-foreground" href="/mayoreo">
+                Mayoreo
+              </Link>
+            </li>
+            <li>
               <Link className="hover:text-foreground" href="/cuenta">
                 Mi cuenta
               </Link>

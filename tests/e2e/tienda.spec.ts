@@ -83,14 +83,15 @@ test.describe("Flujo de compra (requiere catálogo con productos)", () => {
       .click();
     await page.goto("/carrito");
     await expect(page.getByTestId("cart-line")).toHaveCount(1);
-    await expect(page.getByTestId("cart-subtotal").first()).toContainText("RD$");
+    await expect(page.getByTestId("checkout-subtotal")).toContainText("RD$");
   });
 });
 
 test.describe("Stock en la tienda (requiere el seed)", () => {
   test("un producto agotado muestra la etiqueta y el formulario de aviso", async ({ page }) => {
-    await page.goto("/catalogo?q=cedro");
-    const card = page.getByTestId("product-card").first();
+    // "cedro" también aparece en las notas de otros perfumes: se elige la tarjeta por nombre.
+    await page.goto("/catalogo?q=cedro%20real");
+    const card = page.getByTestId("product-card").filter({ hasText: "Cedro Real" }).first();
     test.skip((await card.count()) === 0, "catálogo vacío: configura Supabase y carga el seed");
     await expect(card.getByTestId("sold-out")).toBeVisible();
     await card.getByRole("link", { name: "Avísame" }).click();

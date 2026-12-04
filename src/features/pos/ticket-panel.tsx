@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/format/money";
 import { cn } from "@/lib/utils";
+import { CustomerCreditLine } from "./customer-credit";
 import { CustomerDialog } from "./customer-dialog";
 import { useTicket } from "./store";
 import type { TicketTotals } from "./ticket-math";
@@ -66,6 +67,7 @@ export function TicketPanel({
             </Button>
           )}
         </div>
+        {t.customer?.id && <CustomerCreditLine customerId={t.customer.id} currencySymbol={currencySymbol} />}
         {t.customer?.wholesale && (
           <div
             className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"

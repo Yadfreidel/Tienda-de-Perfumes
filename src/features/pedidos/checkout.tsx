@@ -341,7 +341,9 @@ export function Checkout({
           <dl className="grid gap-2 text-sm">
             <div className="flex justify-between">
               <dt>Subtotal</dt>
-              <dd className="tabular-nums">{money(totals.subtotal)}</dd>
+              <dd className="tabular-nums" data-testid="checkout-subtotal">
+                {money(totals.subtotal)}
+              </dd>
             </div>
             {method === "delivery" && (
               <div className="flex justify-between">

@@ -208,3 +208,10 @@ trigger lo impide a los demás aunque puedan editar el resto de la ficha) y cada
 `add_customer_payment` aplica un abono a las facturas con saldo empezando por la que vence antes. La vista
 `customer_receivables` agrupa saldos en al día, 1–30, 31–60, 61–90 y más de 90 días según el vencimiento; el cliente ve
 solo su propio estado de cuenta en `/cuenta`.
+
+### Diseño de la tienda ligado al tema
+
+El diseño de inicio y catálogo (`src/features/tienda/storefront.module.css`) no lleva colores fijos: todo sale de las
+variables del tema (o de `color-mix()` sobre ellas), así que cambiar los colores, el degradado de botones o la
+tipografía en **Admin → Marca y colores** cambia también estas páginas. La prueba `storefront-css.test.ts` falla si
+alguien vuelve a escribir un color fijo. En PC el catálogo usa 4 columnas.

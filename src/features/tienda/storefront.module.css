@@ -1,28 +1,27 @@
+/*
+ * Diseño de la tienda pública (inicio y catálogo).
+ * Todos los colores salen del tema del panel (Admin → Marca y colores):
+ * con "Negro y Plata" se ve obsidiana y plata, y con otro tema cambia solo.
+ * No pongas colores fijos aquí: usa var(--…) o color-mix() sobre ellas.
+ */
 .header,
 .storefront {
-  --obsidian: #090a0c;
-  --silver-border: #50545c;
-  --silver-fill: linear-gradient(156deg, #f0f1f4 4%, #c2c5cb 45%, #a5a9b1 100%);
-  color: #f5f5f7;
+  /* Tonos derivados del tema. */
+  --l7-line: color-mix(in oklab, var(--primary) 32%, var(--border));
+  --l7-line-strong: color-mix(in oklab, var(--primary) 55%, var(--border));
+  --l7-glow: color-mix(in oklab, var(--primary) 12%, transparent);
+  --l7-surface: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --l7-fill: var(--button-bg);
+  color: var(--foreground);
 }
 
 .header {
   position: sticky;
   z-index: 40;
   top: 0;
-  border-bottom: 1px solid #787c84;
-  background: rgb(9 10 12 / 96%);
+  border-bottom: 1px solid var(--l7-line-strong);
+  background: color-mix(in oklab, var(--background) 96%, transparent);
   backdrop-filter: blur(12px);
-  --background: #090a0c;
-  --muted: #24272d;
-  --popover: #181a1f;
-  --accent: #262930;
-  --border: #50545c;
-  --input: #50545c;
-  --foreground: #f5f5f7;
-  --muted-foreground: #bec2cb;
-  --primary: #e3e5ea;
-  --ring: #ebedf3;
 }
 
 .headerInner {
@@ -52,25 +51,14 @@
 }
 
 .storefront {
-  --background: var(--obsidian);
-  --foreground: #f5f5f7;
-  --card: #141619;
-  --muted: #22252b;
-  --muted-foreground: #c0c3ca;
-  --primary: #e0e2e8;
-  --border: var(--silver-border);
-  --input: var(--silver-border);
-  --ring: #eef0f6;
-  --font-heading: var(--font-cormorant), Georgia, serif;
-  background: radial-gradient(ellipse at 50% 0%, #1d1f24, transparent 42rem), var(--obsidian);
-  color-scheme: dark;
+  background: radial-gradient(ellipse at 50% 0%, var(--l7-surface), transparent 42rem), var(--background);
 }
 
 .hero {
   isolation: isolate;
   overflow: hidden;
-  border-bottom: 1px solid #747880;
-  background: #090a0c;
+  border-bottom: 1px solid var(--l7-line-strong);
+  background: var(--background);
 }
 
 .heroInner {
@@ -87,24 +75,24 @@
 }
 
 .slogan {
-  color: #dfe2ea;
+  color: color-mix(in oklab, var(--foreground) 88%, var(--primary));
   font: italic 600 clamp(1.35rem, 3vw, 2rem)/1.1 var(--font-heading);
 }
 
 .heroCopy h1 {
   margin-block: 0.45rem 0.8rem;
-  color: #f2f3f7;
+  color: var(--foreground);
   font-size: clamp(3rem, 7vw, 6.5rem);
   font-weight: 600;
   line-height: 0.86;
   letter-spacing: -0.045em;
-  text-shadow: 0 4px 20px #000;
+  text-shadow: 0 4px 20px color-mix(in oklab, var(--background) 80%, transparent);
 }
 
 .heroSubtitle {
   max-width: 33rem;
   margin-inline: auto;
-  color: #e2e4e9;
+  color: color-mix(in oklab, var(--foreground) 90%, var(--muted-foreground));
   font-size: clamp(0.95rem, 2vw, 1.2rem);
 }
 
@@ -131,7 +119,11 @@
   isolation: isolate;
   display: grid;
   min-height: clamp(12rem, 59vw, 21rem);
-  background: radial-gradient(ellipse at 56% 62%, #414752 0%, transparent 66%);
+  background: radial-gradient(
+    ellipse at 56% 62%,
+    color-mix(in oklab, var(--primary) 28%, var(--background)) 0%,
+    transparent 66%
+  );
 }
 
 .heroArt::before {
@@ -139,8 +131,9 @@
   z-index: -2;
   inset: 0;
   background:
-    linear-gradient(130deg, transparent 50%, #c9d8f53d 56%, transparent 65%),
-    linear-gradient(130deg, transparent 65%, #a8bbdf21 69%, transparent 76%);
+    linear-gradient(130deg, transparent 50%, color-mix(in oklab, var(--primary) 24%, transparent) 56%, transparent 65%),
+    linear-gradient(130deg, transparent 65%, color-mix(in oklab, var(--primary) 13%, transparent) 69%, transparent 76%);
+  /* Las máscaras solo usan transparencia: el color negro aquí no se ve. */
   mask-image: linear-gradient(transparent, #000 28%, #000 82%, transparent);
   content: "";
 }
@@ -229,7 +222,7 @@
 .sectionTitle::after {
   flex: 0 1 9rem;
   height: 1px;
-  background: linear-gradient(90deg, transparent, #c0c4ce);
+  background: linear-gradient(90deg, transparent, var(--primary));
   content: "";
 }
 
@@ -245,7 +238,7 @@
   justify-content: center;
   min-height: 2.75rem;
   padding-inline: 1rem;
-  border: 1px solid #767b86;
+  border: 1px solid var(--l7-line-strong);
   border-radius: 100vw;
   font-size: 0.875rem;
   transition:
@@ -256,21 +249,21 @@
 
 .storefront .silver,
 .storefront :global([data-testid="product-card"]) :global(button[data-variant="default"]) {
-  border: 1px solid #e1e3e9;
-  background: var(--silver-fill);
-  color: #101216;
-  box-shadow: inset 0 1px 0 #ffffff9c;
+  border: 1px solid color-mix(in oklab, var(--primary) 85%, var(--foreground));
+  background: var(--l7-fill);
+  color: var(--primary-foreground);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--foreground) 55%, transparent);
 }
 
 .storefront .silver:hover {
   filter: brightness(1.11);
 }
 .storefront .pill:hover {
-  border-color: #edf0f7;
-  background: #24272d;
+  border-color: var(--primary);
+  background: var(--accent);
 }
 .storefront .heroActions .silver {
-  border-radius: 0.5rem;
+  border-radius: var(--button-radius);
 }
 
 .toolbar {
@@ -291,8 +284,8 @@
 
 .storefront :global([data-testid="product-card"]) {
   min-width: 0;
-  border-color: #5d616a;
-  background: linear-gradient(155deg, #1b1d21, #101113 75%);
+  border-color: var(--l7-line);
+  background: linear-gradient(155deg, var(--card), var(--background) 75%);
   transition:
     border-color 180ms ease,
     box-shadow 180ms ease;
@@ -300,8 +293,8 @@
 
 .storefront :global([data-testid="product-card"]):hover,
 .storefront :global([data-testid="product-card"]):focus-within {
-  border-color: #d1d5df;
-  box-shadow: 0 0 20px #d2dcff17;
+  border-color: var(--primary);
+  box-shadow: 0 0 20px var(--l7-glow);
 }
 
 .storefront :global([data-testid="product-card"] h3) {
@@ -314,11 +307,11 @@
 .storefront :global([data-testid="product-card"] .aspect-square) {
   aspect-ratio: 4 / 3;
   transition-duration: 180ms;
-  border-bottom: 1px solid #50545c;
+  border-bottom: 1px solid var(--l7-line);
 }
 
 .storefront :global([data-testid="product-card"] > a:focus-visible) {
-  outline: 2px solid #f1f4ff;
+  outline: 2px solid var(--ring);
   outline-offset: -3px;
 }
 
@@ -355,20 +348,32 @@
 @media (min-width: 1024px) {
   .headerNav {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    min-width: 0;
     margin-inline-start: auto;
   }
   .headerNav a {
-    padding-inline: clamp(0.45rem, 0.9vw, 0.85rem);
+    padding-inline: clamp(0.3rem, 0.7vw, 0.85rem);
+    white-space: nowrap;
   }
   .headerActions {
     margin-inline-start: 0;
   }
   .headerActions > :first-child {
-    width: clamp(9rem, 16vw, 17rem);
+    width: clamp(8rem, 15vw, 17rem);
   }
   .storefront .filterButton {
     display: none;
+  }
+  /* PC: 4 columnas (sección 10 de la especificación). */
+  .storefront :global(.grid):has(> :global([data-testid="product-card"])) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .headerNav a {
+    font-size: 0.8125rem;
   }
 }
 

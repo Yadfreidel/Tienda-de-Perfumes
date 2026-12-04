@@ -21,6 +21,7 @@ export default async function HomePage() {
     { href: "/catalogo?genero=unisex", label: "Unisex" },
     ...categories.map((c) => ({ href: `/catalogo?categoria=${c.slug}`, label: c.name })),
     { href: "/catalogo?decants=1", label: "Decants" },
+    { href: "/mayoreo", label: "Mayoreo" },
   ];
 
   const heroImage = theme.hero_image_url ?? featured.find((product) => product.image_url)?.image_url;

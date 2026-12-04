@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatMoney } from "@/lib/format/money";
 import { cn } from "@/lib/utils";
 import { createInvoice, type InvoiceCreated } from "./actions";
+import { useCustomerCredit } from "./customer-credit";
 import { useTicket } from "./store";
 import { PAYMENT_METHODS, quickCashAmounts, settle, type PaymentDraft, type PaymentMethod } from "./ticket-math";
 
@@ -48,6 +50,10 @@ export function PaymentDialog({
   const s = settle(total, drafts);
   const needsCustomer = s.balance > 0 && !ticket.customer;
   const creditNeedsPhone = s.balance > 0 && ticket.customer && !ticket.customer.id && !ticket.customer.phone;
+  const credit = useCustomerCredit(ticket.customer?.id);
+  const queryClient = useQueryClient();
+  const available = credit.data?.available;
+  const overLimit = s.balance > 0 && available !== null && available !== undefined && s.balance > available;
   const cashRow = rows.find((r) => r.method === "cash");
   const dueForCash = Math.max(total - s.nonCash, 0);
 
@@ -84,6 +90,7 @@ export function PaymentDialog({
         return;
       }
       const phone = ticket.customer?.phone || null;
+      void queryClient.invalidateQueries({ queryKey: ["customer-credit"] });
       ticket.clear();
       onDone(r.data, phone);
     });
@@ -213,6 +220,11 @@ export function PaymentDialog({
           {needsCustomer && (
             <p className="text-sm text-destructive">Para dejar saldo a crédito elige o registra un cliente.</p>
           )}
+          {overLimit && (
+            <p className="text-sm text-destructive" role="alert">
+              Excede el crédito disponible del cliente ({money(available!)}).
+            </p>
+          )}
           {creditNeedsPhone && (
             <p className="text-sm text-destructive">El cliente nuevo necesita teléfono para vender a crédito.</p>
           )}
@@ -224,7 +236,7 @@ export function PaymentDialog({
           </Button>
           <Button
             className={cn("min-h-12 text-base")}
-            disabled={pending || Boolean(s.error) || needsCustomer || Boolean(creditNeedsPhone)}
+            disabled={pending || Boolean(s.error) || needsCustomer || Boolean(creditNeedsPhone) || overLimit}
             onClick={confirm}
           >
             {pending && <Loader2 className="size-4 animate-spin" />}
