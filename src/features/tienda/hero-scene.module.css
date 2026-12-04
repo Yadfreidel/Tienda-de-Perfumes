@@ -1,0 +1,157 @@
+.frame {
+  --smoke-texture: url("/limen7-smoke.webp");
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 44rem;
+  aspect-ratio: 3 / 2;
+  pointer-events: none;
+}
+
+.backdrop {
+  object-fit: contain;
+  mask-image:
+    linear-gradient(to right, transparent, #000 22%, #000 82%, transparent),
+    linear-gradient(to bottom, transparent, #000 10%, #000 88%, transparent);
+  mask-composite: intersect;
+}
+
+.bottle {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: url("/limen7-portada.webp") center / 100% 100% no-repeat;
+  /* Contorno de la tapa, el cuello y el cuerpo en el PNG original de 1536 × 1024. */
+  clip-path: polygon(
+    44.05% 8.1%,
+    44.85% 6.95%,
+    45.25% 6.72%,
+    64.7% 6.72%,
+    65.03% 6.93%,
+    65.2% 7.55%,
+    65.2% 18.8%,
+    65.03% 19.4%,
+    64.25% 20.2%,
+    60.72% 20.55%,
+    60.72% 26.8%,
+    65.2% 27.2%,
+    69.15% 27.75%,
+    70.2% 28.34%,
+    70.65% 29.08%,
+    70.73% 29.85%,
+    70.73% 87.65%,
+    70.58% 88.33%,
+    70.1% 89.05%,
+    69.45% 89.37%,
+    39.8% 89.37%,
+    39.1% 89%,
+    38.52% 88.3%,
+    38.3% 87.62%,
+    38.3% 29.88%,
+    38.5% 29.04%,
+    38.95% 28.35%,
+    39.65% 27.8%,
+    40.6% 27.52%,
+    45.7% 27.1%,
+    48.8% 26.9%,
+    48.8% 20.58%,
+    44.84% 20.56%,
+    44.12% 20.15%,
+    43.99% 19.65%
+  );
+}
+
+.haze {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  mask-image: radial-gradient(ellipse 58% 55% at 53% 55%, #000 52%, transparent 100%);
+}
+
+.haze > span {
+  position: absolute;
+  filter: blur(clamp(2px, 0.32vw, 5px));
+  animation: drift 9s ease-in-out var(--delay, 0s) infinite;
+}
+
+.haze > span::before {
+  position: absolute;
+  inset: 0;
+  background-color: var(--smoke-color);
+  mask: var(--smoke-texture) var(--texture-position) / var(--texture-size) no-repeat;
+  content: "";
+}
+
+.amber {
+  /* Humo cálido: acento del tema mezclado con su tono de advertencia (ámbar). */
+  --smoke-color: color-mix(in oklab, var(--primary) 35%, var(--warning));
+  --sway: -11%;
+  --turn: -9deg;
+  --density: 0.38;
+  top: 5%;
+  left: 13%;
+  width: 39%;
+  height: 83%;
+  --texture-position: left center;
+  --texture-size: 245% 100%;
+  transform-origin: 70% 85%;
+}
+
+.gray {
+  --smoke-color: var(--muted-foreground);
+  --sway: 10%;
+  --turn: 9deg;
+  --density: 0.29;
+  top: 6%;
+  right: 7%;
+  width: 38%;
+  height: 82%;
+  --texture-position: right center;
+  --texture-size: 250% 100%;
+  transform-origin: 25% 85%;
+  --delay: -2.25s;
+}
+
+.floor {
+  --smoke-color: color-mix(in oklab, var(--muted-foreground) 70%, var(--warning));
+  --sway: 8%;
+  --turn: 2deg;
+  --density: 0.14;
+  right: 13%;
+  bottom: 3%;
+  width: 72%;
+  height: 16%;
+  --texture-position: center bottom;
+  --texture-size: 114% 250%;
+  --delay: -4.5s;
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate(0, 5%) rotate(0deg) scale(0.98, 1);
+    opacity: calc(var(--density) * 0.68);
+  }
+  45% {
+    transform: translate(var(--sway), -8%) rotate(var(--turn)) scale(1.12, 1.06);
+    opacity: var(--density);
+  }
+  72% {
+    transform: translate(calc(var(--sway) * -0.3), -4%) rotate(calc(var(--turn) * -0.35)) scale(0.94, 1.01);
+    opacity: calc(var(--density) * 0.82);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .haze > span {
+    animation: none;
+    opacity: calc(var(--density) * 0.82);
+  }
+}
+
+/* Portada subida desde Admin → Marca y colores: reemplaza la escena por defecto. */
+.photo {
+  object-fit: contain;
+  object-position: center bottom;
+  mask-image: radial-gradient(ellipse 49% 60% at 50% 57%, #000 65%, transparent 100%);
+}

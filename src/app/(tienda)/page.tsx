@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { ProductGrid } from "@/components/product/product-grid";
 import { Button } from "@/components/ui/button";
 import { getBestSellers, getCategories, getFeaturedProducts, getStoreSettings, getTheme } from "@/features/tienda/data";
+import scene from "@/features/tienda/hero-scene.module.css";
 import styles from "@/features/tienda/storefront.module.css";
 
 export default async function HomePage() {
@@ -23,8 +24,6 @@ export default async function HomePage() {
     { href: "/catalogo?decants=1", label: "Decants" },
     { href: "/mayoreo", label: "Mayoreo" },
   ];
-
-  const heroImage = theme.hero_image_url ?? featured.find((product) => product.image_url)?.image_url;
 
   return (
     <div className={styles.storefront}>
@@ -47,15 +46,29 @@ export default async function HomePage() {
             </div>
           </div>
           <div className={styles.heroArt} aria-hidden="true">
-            <div className={styles.smoke} />
-            <Image
-              src={heroImage ?? "/limen7-hero.webp"}
-              alt=""
-              fill
-              priority
-              sizes="(min-width: 1280px) 640px, (min-width: 768px) 50vw, 100vw"
-              className={heroImage ? styles.heroPhoto : styles.heroBottle}
-            />
+            <div className={scene.frame}>
+              {theme.hero_image_url ? (
+                // Portada subida desde Admin → Marca y colores.
+                <Image
+                  src={theme.hero_image_url}
+                  alt=""
+                  fill
+                  preload
+                  sizes="(min-width: 1280px) 704px, (min-width: 768px) 50vw, 100vw"
+                  className={scene.photo}
+                />
+              ) : (
+                <>
+                  <Image src="/limen7-portada.webp" alt="" fill preload unoptimized className={scene.backdrop} />
+                  <div className={scene.haze}>
+                    <span className={scene.amber} />
+                    <span className={scene.gray} />
+                    <span className={scene.floor} />
+                  </div>
+                  <div className={scene.bottle} />
+                </>
+              )}
+            </div>
           </div>
         </div>
       </section>

@@ -115,83 +115,10 @@
 }
 
 .heroArt {
-  position: relative;
-  isolation: isolate;
   display: grid;
-  min-height: clamp(12rem, 59vw, 21rem);
-  background: radial-gradient(
-    ellipse at 56% 62%,
-    color-mix(in oklab, var(--primary) 28%, var(--background)) 0%,
-    transparent 66%
-  );
-}
-
-.heroArt::before {
-  position: absolute;
-  z-index: -2;
-  inset: 0;
-  background:
-    linear-gradient(130deg, transparent 50%, color-mix(in oklab, var(--primary) 24%, transparent) 56%, transparent 65%),
-    linear-gradient(130deg, transparent 65%, color-mix(in oklab, var(--primary) 13%, transparent) 69%, transparent 76%);
-  /* Las máscaras solo usan transparencia: el color negro aquí no se ve. */
-  mask-image: linear-gradient(transparent, #000 28%, #000 82%, transparent);
-  content: "";
-}
-
-.heroArt .heroBottle,
-.heroArt .heroPhoto {
-  pointer-events: none;
-  object-fit: contain;
-  object-position: center bottom;
-}
-
-.heroArt .heroPhoto {
-  padding: 0.5rem;
-  mask-image: radial-gradient(ellipse 49% 60% at 50% 57%, #000 65%, transparent 100%);
-}
-
-.smoke,
-.smoke::before,
-.smoke::after {
-  position: absolute;
-  pointer-events: none;
-}
-
-.smoke {
-  z-index: -1;
-  inset: 0;
-  mask-image: radial-gradient(ellipse at 52% 67%, #000 26%, transparent 77%);
-}
-
-.smoke::before,
-.smoke::after {
-  inset: -12% -8%;
-  background: url("/limen7-smoke.webp") center 70% / 95% auto no-repeat;
-  filter: blur(4px);
-  transform: translate3d(-5%, 5%, 0) rotate(-12deg);
-  opacity: 0.4;
-  animation: drift 17s ease-in-out infinite alternate;
-  content: "";
-}
-
-.smoke::after {
-  background-position: center 96%;
-  scale: -1 1;
-  filter: blur(13px);
-  animation-duration: 24s;
-  animation-delay: -11s;
-  animation-direction: alternate-reverse;
-}
-
-@keyframes drift {
-  from {
-    transform: translate3d(-9%, 6%, 0) rotate(-15deg) scale(1);
-    opacity: 0.28;
-  }
-  to {
-    transform: translate3d(9%, -6%, 0) rotate(6deg) scale(1.17);
-    opacity: 0.59;
-  }
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
 }
 
 .shortcuts,
@@ -395,9 +322,6 @@
   .heroCopy {
     padding-top: 1.5rem;
   }
-  .heroArt {
-    min-height: clamp(11rem, 51vw, 19rem);
-  }
   .sectionTitle::before,
   .sectionTitle::after {
     flex-basis: 3rem;
@@ -414,18 +338,5 @@
   }
   .heroActions > a:first-child {
     flex-basis: min(100%, 16rem);
-  }
-  .smoke {
-    opacity: 0.67;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .smoke::before,
-  .smoke::after {
-    animation: none;
-  }
-  .smoke::after {
-    transform: translate3d(9%, -6%, 0) rotate(6deg);
   }
 }

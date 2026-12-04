@@ -6,12 +6,10 @@ import { describe, expect, it } from "vitest";
  * El diseño de la tienda debe seguir el tema del panel (Admin → Marca y colores).
  * Se permiten colores solo dentro de mask-image, donde únicamente cuenta la transparencia.
  */
-describe("estilos de la tienda", () => {
-  const css = readFileSync(join(__dirname, "storefront.module.css"), "utf8")
+describe.each(["storefront.module.css", "hero-scene.module.css"])("estilos de la tienda: %s", (file) => {
+  const css = readFileSync(join(__dirname, file), "utf8")
     .replace(/\/\*[\s\S]*?\*\//g, "")
-    .split("\n")
-    .filter((line) => !line.includes("mask-image"))
-    .join("\n");
+    .replace(/mask(-image)?\s*:[^;]*;/g, "");
 
   it("no tiene colores fijos: todo sale de las variables del tema", () => {
     const fixed = css.match(/#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(|(?<![\w-])(white|black)(?![\w-])/gi) ?? [];
