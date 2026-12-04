@@ -16,19 +16,25 @@ export const metadata: Metadata = {
 
 async function WholesaleGuard() {
   const [access, settings] = await Promise.all([getAccess(), getStoreSettings()]);
-  if (!canBuyWholesale(access, settings)) return <Landing loggedIn={Boolean(access.userId)} />;
-  const products = await getWholesaleCatalog();
+  const eligible = canBuyWholesale(access, settings);
+  const products = eligible ? await getWholesaleCatalog() : [];
   return (
     <>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Pedido mínimo: {settings.wholesale_min_qty} unidades, mezclando los productos que quieras. El precio por unidad
-        baja según el total de unidades del pedido.
-      </p>
-      <WholesaleCatalog
-        products={products}
-        currencySymbol={settings.currency_symbol}
-        minQty={settings.wholesale_min_qty}
-      />
+      <div className="mb-5 rounded-xl border bg-card p-4">
+        <p className="font-medium">Pedido mínimo de {settings.wholesale_min_qty} unidades</p>
+        <p className="text-sm text-muted-foreground">
+          Puedes combinar productos. Las escalas se aplican según el total de unidades del pedido.
+        </p>
+      </div>
+      {eligible ? (
+        <WholesaleCatalog
+          products={products}
+          currencySymbol={settings.currency_symbol}
+          minQty={settings.wholesale_min_qty}
+        />
+      ) : (
+        <Landing loggedIn={Boolean(access.userId)} />
+      )}
     </>
   );
 }

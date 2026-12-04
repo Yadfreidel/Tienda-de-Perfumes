@@ -219,9 +219,12 @@ function ProductFormInner({
     .join("");
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-6 lg:grid-cols-[1fr_320px]" noValidate>
+    <form onSubmit={onSubmit} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]" noValidate>
       <div className="flex flex-col gap-6">
-        <section className="grid gap-4 rounded-xl border bg-card p-4">
+        <section aria-labelledby="product-basics" className="grid gap-4 rounded-xl border bg-card p-4 sm:p-6">
+          <h2 id="product-basics" className="text-lg font-semibold">
+            Datos básicos
+          </h2>
           <div className="grid gap-2">
             <Label htmlFor="p-name">Nombre</Label>
             <Input
@@ -305,27 +308,16 @@ function ProductFormInner({
               onChange={(e) => set("description", e.target.value)}
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            {(["notes_top", "notes_heart", "notes_base"] as const).map((k) => (
-              <div key={k} className="grid gap-2">
-                <Label htmlFor={k}>
-                  Notas de {k === "notes_top" ? "salida" : k === "notes_heart" ? "corazón" : "fondo"}
-                </Label>
-                <Input
-                  id={k}
-                  className="h-11"
-                  placeholder="Separadas por coma"
-                  value={draft[k]}
-                  onChange={(e) => set(k, e.target.value)}
-                />
-              </div>
-            ))}
-          </div>
         </section>
 
-        <section className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+        <section
+          aria-labelledby="product-variants"
+          className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 sm:p-6"
+        >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-heading text-lg">Presentaciones y precios</h2>
+            <h2 id="product-variants" className="text-lg font-semibold">
+              Presentaciones y precios
+            </h2>
             {!canPrice && <span className="text-xs text-warning">Sin permiso para cambiar precios</span>}
           </div>
           {draft.variants.map((v, i) => (
@@ -448,19 +440,43 @@ function ProductFormInner({
           </div>
           <p className="text-xs text-muted-foreground">
             Las presentaciones no se borran: se desactivan, para conservar el historial de pedidos. Los decants se
-            descontarán en ml del frasco más grande (inventario, Fase 2).
+            descuentan mililitros del frasco madre. Consulta los lotes en Existencias.
           </p>
         </section>
-      </div>
-
-      <aside className="flex flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
-        <section className="flex flex-col gap-4 rounded-xl border bg-card p-4">
+        <section aria-labelledby="product-media" className="grid gap-4 rounded-xl border bg-card p-4 sm:p-6">
+          <h2 id="product-media" className="text-lg font-semibold">
+            Fotos y notas
+          </h2>
           <ImageUpload
             label="Foto principal"
             folder="products"
             value={draft.image_url}
             onChange={(url) => set("image_url", url)}
           />
+          <div className="grid gap-4 sm:grid-cols-3">
+            {(["notes_top", "notes_heart", "notes_base"] as const).map((k) => (
+              <div key={k} className="grid gap-2">
+                <Label htmlFor={k}>
+                  Notas de {k === "notes_top" ? "salida" : k === "notes_heart" ? "corazón" : "fondo"}
+                </Label>
+                <Input
+                  id={k}
+                  className="h-11"
+                  placeholder="Separadas por coma"
+                  value={draft[k]}
+                  onChange={(e) => set(k, e.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <aside className="flex flex-col gap-4 xl:sticky xl:top-6 xl:self-start">
+        <section aria-labelledby="product-publication" className="flex flex-col gap-4 rounded-xl border bg-card p-4">
+          <h2 id="product-publication" className="text-lg font-semibold">
+            Publicación
+          </h2>
           <label className="flex min-h-11 items-center justify-between gap-2 text-sm">
             Visible en la tienda
             <Switch checked={draft.active} onCheckedChange={(v) => set("active", v)} />
@@ -476,7 +492,8 @@ function ProductFormInner({
           </p>
         )}
         <Button type="submit" size="lg" className="min-h-12" disabled={pending}>
-          {pending && <Loader2 className="size-4 animate-spin" />} Guardar producto
+          {pending && <Loader2 className="size-4 animate-spin" />}{" "}
+          {pending ? "Guardando producto…" : "Guardar producto"}
         </Button>
         <Button type="button" variant="ghost" className="min-h-11" onClick={() => router.back()}>
           Cancelar

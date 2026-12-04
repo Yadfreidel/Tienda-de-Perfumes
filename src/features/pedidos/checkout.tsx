@@ -403,7 +403,10 @@ export function Checkout({
             <p className="text-xs text-muted-foreground">Envío gratis desde {money(settings.free_shipping_over)}.</p>
           )}
           {settings.payment_methods.length > 0 && (
-            <p className="text-xs text-muted-foreground">Pagos: {settings.payment_methods.join(", ")}.</p>
+            <p className="text-xs text-muted-foreground">
+              {wholesale ? "Pagos" : "Métodos de pago indicados por la tienda"}: {settings.payment_methods.join(", ")}.
+              {!wholesale && " Coordina el pago por WhatsApp."}
+            </p>
           )}
         </div>
 

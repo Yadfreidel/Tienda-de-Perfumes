@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { CartSheet } from "@/features/carrito/cart-sheet";
 import { StatusBanner } from "@/features/horario/status-banner";
 import { StoreStatusProvider } from "@/features/horario/status-provider";
@@ -39,21 +40,27 @@ export default async function StoreLayout({ children }: LayoutProps<"/">) {
         </div>
       )}
       <StatusBanner />
-      <StoreHeader
-        logoUrl={theme.logo_url}
-        businessName={settings.business_name}
-        currencySymbol={settings.currency_symbol}
-        links={links}
-      />
+      <Suspense>
+        <StoreHeader
+          logoUrl={theme.logo_url}
+          businessName={settings.business_name}
+          currencySymbol={settings.currency_symbol}
+          links={links}
+        />
+      </Suspense>
       <main id="contenido" className="pb-safe-nav min-h-[60dvh]">
         {children}
       </main>
       <div className="pb-safe-nav">
         <StoreFooter settings={settings} logoUrl={theme.logo_url} />
       </div>
-      <BottomNav />
+      <Suspense>
+        <BottomNav />
+      </Suspense>
       <WhatsAppFab number={settings.whatsapp_number} businessName={settings.business_name} />
-      <CartSheet currencySymbol={settings.currency_symbol} />
+      <Suspense>
+        <CartSheet currencySymbol={settings.currency_symbol} />
+      </Suspense>
     </StoreStatusProvider>
   );
 }

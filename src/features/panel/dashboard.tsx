@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Boxes, ClipboardList, Package, Palette, ScanBarcode, Ship } from "lucide-react";
+import { ArrowRight, ClipboardList, PackagePlus, ScanBarcode } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InventoryAlerts } from "@/features/inventario/inventory-alerts";
@@ -23,7 +24,7 @@ export function Dashboard() {
   const canOrders = can(access, "gestionar_pedidos");
   useOrdersRealtime(false);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["dashboard"],
     enabled: canOrders,
     queryFn: async () => {
@@ -39,6 +40,8 @@ export function Dashboard() {
           .limit(6),
       ]);
       if (today.error) throw today.error;
+      if (pending.error) throw pending.error;
+      if (recent.error) throw recent.error;
       return {
         todayCount: today.data.length,
         todayTotal: today.data.reduce((s, o) => s + Number(o.total), 0),
@@ -49,32 +52,49 @@ export function Dashboard() {
   });
 
   const shortcuts = [
+    { href: "/pedidos", label: "Ver pedidos", icon: ClipboardList, ok: canOrders },
+    {
+      href: "/inventario/productos/nuevo",
+      label: "Nuevo producto",
+      icon: PackagePlus,
+      ok: can(access, "gestionar_productos"),
+    },
     { href: "/pos", label: "Punto de venta", icon: ScanBarcode, ok: can(access, "usar_pos") },
-    { href: "/pedidos", label: "Pedidos", icon: ClipboardList, ok: canOrders },
-    { href: "/inventario/productos", label: "Productos", icon: Package, ok: can(access, "gestionar_productos") },
-    {
-      href: "/inventario/existencias",
-      label: "Existencias",
-      icon: Boxes,
-      ok: can(access, "gestionar_inventario") || can(access, "usar_pos"),
-    },
-    {
-      href: "/inventario/compras",
-      label: "Compras",
-      icon: Ship,
-      ok: can(access, "gestionar_inventario") && can(access, "ver_costos"),
-    },
-    { href: "/admin/tema", label: "Marca y colores", icon: Palette, ok: can(access, "gestionar_tienda") },
   ].filter((s) => s.ok);
 
   return (
     <div className="flex flex-col gap-6">
+      {shortcuts.length > 0 && (
+        <nav aria-label="Acciones frecuentes" className="grid gap-3 sm:flex sm:flex-wrap">
+          {shortcuts.map((s, index) => (
+            <Button
+              key={s.href}
+              asChild
+              variant={index === 0 ? "default" : "outline"}
+              size="lg"
+              className="min-h-11 justify-start"
+            >
+              <Link href={s.href}>
+                <s.icon aria-hidden /> {s.label}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+      )}
+      {canOrders && isError && (
+        <p role="alert" className="text-destructive">
+          No se pudo cargar el resumen de pedidos.
+        </p>
+      )}
       {canOrders && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-3">
           {[
-            { label: "Pedidos nuevos", value: data?.pending, href: "/pedidos" },
-            { label: "Pedidos de hoy", value: data?.todayCount },
-            { label: "Monto pedido hoy", value: data ? formatMoney(data.todayTotal, currencySymbol) : undefined },
+            { label: "Pedidos pendientes de revisar", value: data?.pending },
+            { label: "Pedidos registrados hoy", value: data?.todayCount },
+            {
+              label: "Importe de pedidos de hoy",
+              value: data ? formatMoney(data.todayTotal, currencySymbol) : undefined,
+            },
           ].map((k) => (
             <div key={k.label} className="rounded-xl border bg-card p-4">
               <p className="text-xs text-muted-foreground">{k.label}</p>
@@ -83,25 +103,17 @@ export function Dashboard() {
               ) : (
                 <p className="mt-1 text-2xl font-semibold tabular-nums">{k.value ?? "—"}</p>
               )}
+              {k.label === "Importe de pedidos de hoy" && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Incluye pedidos pendientes de pago. Las ventas de caja se consultan en POS.
+                </p>
+              )}
             </div>
           ))}
         </div>
       )}
 
       <InventoryAlerts />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {shortcuts.map((s) => (
-          <Link
-            key={s.href}
-            href={s.href}
-            className="flex min-h-24 flex-col items-start justify-between gap-2 rounded-xl border bg-card p-4 hover:border-primary/40"
-          >
-            <s.icon className="size-5 text-primary" />
-            <span className="text-sm font-medium">{s.label}</span>
-          </Link>
-        ))}
-      </div>
 
       {canOrders && (
         <section className="rounded-xl border bg-card">

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -29,23 +30,39 @@ export function StoreSettingsForm() {
       return normalizeSettings(data);
     },
   });
-  if (isLoading) return <Skeleton className="h-[500px] rounded-xl" />;
-  if (error || !data) return <p className="text-destructive">No se pudo cargar la configuración.</p>;
+  if (isLoading)
+    return (
+      <div role="status" className="space-y-3">
+        <p>Cargando datos de la tienda…</p>
+        <Skeleton className="h-64 rounded-xl" />
+      </div>
+    );
+  if (error || !data)
+    return (
+      <p role="alert" className="text-destructive">
+        No se pudo cargar la configuración.
+      </p>
+    );
   return <Inner initial={data} />;
 }
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-2">
-      <Label>{label}</Label>
+    <Label className="grid gap-2 leading-normal">
+      <span>{label}</span>
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
+    </Label>
   );
 }
 
 function Inner({ initial }: { initial: StoreSettings }) {
   const [s, setS] = useState<StoreSettings>(initial);
+  const [paymentText, setPaymentText] = useState(initial.payment_methods.join(", "));
+  const [saved, setSaved] = useState(initial);
+  const [tab, setTab] = useState("negocio");
+  const [saveMessage, setSaveMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const tabs = useRef<HTMLDivElement>(null);
   const [pending, start] = useTransition();
   const set = <K extends keyof StoreSettings>(k: K, v: StoreSettings[K]) => setS((p) => ({ ...p, [k]: v }));
   const text = (k: keyof StoreSettings) => ({
@@ -54,31 +71,122 @@ function Inner({ initial }: { initial: StoreSettings }) {
   });
 
   function save() {
+    setSaveMessage(null);
     const payload = {
       ...s,
+      payment_methods: paymentText
+        .split(",")
+        .map((method) => method.trim())
+        .filter(Boolean),
       social_links: Object.fromEntries(Object.entries(s.social_links).map(([k, v]) => [k, v ?? ""])),
       free_shipping_over:
         s.free_shipping_over === null || Number.isNaN(s.free_shipping_over) ? null : s.free_shipping_over,
     };
     const parsed = storeSettingsSchema.safeParse(payload);
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? "Revisa los datos");
+      setSaveMessage({ text: parsed.error.issues[0]?.message ?? "Revisa los datos.", error: true });
       return;
     }
     start(async () => {
       const r = await saveStoreSettings(payload);
-      if (r.ok) toast.success("Configuración guardada. La tienda ya muestra los cambios.");
-      else toast.error(r.error);
+      if (r.ok) {
+        setSaved(payload);
+        setSaveMessage({ text: "Configuración guardada.", error: false });
+        toast.success("Configuración guardada.");
+      } else {
+        setSaveMessage({ text: r.error, error: true });
+      }
     });
   }
 
+  const contactExamples = [
+    saved.whatsapp_number.replace(/\D/g, "") === "18090000000" && "WhatsApp",
+    saved.phone?.replace(/\D/g, "") === "8090000000" && "teléfono",
+    saved.email?.toLowerCase() === "contacto@ejemplo.com" && "correo",
+    saved.address === "Av. Ejemplo #7, Santo Domingo, República Dominicana" && "dirección",
+    saved.directions?.includes("(Dirección provisional)") && "indicaciones",
+    saved.map_url === "https://www.google.com/maps?q=Santo+Domingo&output=embed" && "mapa",
+  ].filter(Boolean);
+  const genericSocial = Object.values(saved.social_links).some((url) =>
+    /^https?:\/\/(?:www\.)?(?:instagram|facebook|tiktok)\.com\/?$/i.test(url?.trim() ?? ""),
+  );
+  const policies = [saved.policy_returns, saved.policy_warranty, saved.policy_privacy, saved.policy_terms];
+  const checklist = [
+    {
+      label: "Contacto y ubicación",
+      tab: "contacto",
+      note: contactExamples.length
+        ? `Datos de ejemplo: ${contactExamples.join(", ")}.`
+        : !saved.address || !saved.whatsapp_number
+          ? "Completa la dirección y el WhatsApp de pedidos."
+          : "Verifica los datos antes de la demo.",
+    },
+    {
+      label: "Redes",
+      tab: "redes",
+      note: genericSocial ? "Hay enlaces genéricos de ejemplo." : "Verifica los enlaces a tus perfiles.",
+    },
+    { label: "Entregas", tab: "entregas", note: "Revisa modalidades, zonas, tarifas y envío gratis." },
+    {
+      label: "Pagos",
+      tab: "pagos",
+      note: saved.bank_accounts.some((account) => account.bank === "Banco Ejemplo")
+        ? "Hay una cuenta bancaria de ejemplo."
+        : "Verifica los métodos y las cuentas de transferencia.",
+    },
+    {
+      label: "Políticas",
+      tab: "politicas",
+      note: policies.some((value) => value?.includes("(Texto provisional)"))
+        ? "Hay textos marcados como provisionales."
+        : policies.some((value) => !value?.trim())
+          ? "Hay políticas sin completar."
+          : "Revisa los textos publicados.",
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-4">
-      <Tabs defaultValue="negocio">
-        <TabsList className="w-full scrollbar-none justify-start overflow-x-auto">
+      <section aria-labelledby="commercial-checklist" className="rounded-xl border bg-card p-4 sm:p-6">
+        <h2 id="commercial-checklist" className="text-lg font-semibold">
+          Preparación comercial
+        </h2>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {checklist.map((item) => (
+            <li key={item.tab} className="rounded-lg border p-3">
+              <button
+                type="button"
+                className="min-h-11 text-left font-medium underline underline-offset-4"
+                onClick={() => {
+                  setTab(item.tab);
+                  requestAnimationFrame(() =>
+                    tabs.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(),
+                  );
+                }}
+              >
+                {item.label}
+              </button>
+              <p className="text-sm text-muted-foreground">{item.note}</p>
+            </li>
+          ))}
+          <li className="rounded-lg border p-3">
+            <Link
+              className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+              href="/catalogo?q=Prueba"
+            >
+              Buscar «Prueba» en el catálogo público
+            </Link>
+            <p className="text-sm text-muted-foreground">Revisa los productos de demostración antes de publicarlos.</p>
+          </li>
+        </ul>
+      </section>
+      <Tabs ref={tabs} value={tab} onValueChange={setTab}>
+        <TabsList className="h-auto! w-full flex-wrap justify-start gap-1 [&>[role=tab]]:min-h-11 [&>[role=tab]]:grow-0 [&>[role=tab]]:px-3">
           <TabsTrigger value="negocio">Negocio</TabsTrigger>
+          <TabsTrigger value="contacto">Contacto</TabsTrigger>
           <TabsTrigger value="redes">Redes</TabsTrigger>
-          <TabsTrigger value="entregas">Entregas y pagos</TabsTrigger>
+          <TabsTrigger value="entregas">Entregas</TabsTrigger>
+          <TabsTrigger value="pagos">Pagos</TabsTrigger>
           <TabsTrigger value="contenido">Portada</TabsTrigger>
           <TabsTrigger value="politicas">Políticas</TabsTrigger>
           <TabsTrigger value="mayoreo">Mayoreo</TabsTrigger>
@@ -100,6 +208,8 @@ function Inner({ initial }: { initial: StoreSettings }) {
           <Field label="RNC">
             <Input className="h-11" {...text("rnc")} />
           </Field>
+        </TabsContent>
+        <TabsContent value="contacto" className="mt-4 grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2">
           <Field label="Teléfono">
             <Input className="h-11" type="tel" {...text("phone")} />
           </Field>
@@ -246,21 +356,13 @@ function Inner({ initial }: { initial: StoreSettings }) {
               onChange={(e) => set("free_shipping_over", e.target.value === "" ? null : Number(e.target.value))}
             />
           </Field>
-
-          <Field label="Métodos de pago (separados por coma)">
-            <Input
-              className="h-11"
-              value={s.payment_methods.join(", ")}
-              onChange={(e) =>
-                set(
-                  "payment_methods",
-                  e.target.value
-                    .split(",")
-                    .map((m) => m.trim())
-                    .filter(Boolean),
-                )
-              }
-            />
+        </TabsContent>
+        <TabsContent value="pagos" className="mt-4 flex flex-col gap-4 rounded-xl border bg-card p-4">
+          <Field
+            label="Métodos de pago (separados por coma)"
+            hint="Se muestran en Contacto y al finalizar el pedido. Los pedidos web se coordinan por WhatsApp."
+          >
+            <Input className="h-11" value={paymentText} onChange={(e) => setPaymentText(e.target.value)} />
           </Field>
 
           <div className="flex flex-col gap-2">
@@ -363,7 +465,7 @@ function Inner({ initial }: { initial: StoreSettings }) {
             <Switch checked={s.wholesale_public} onCheckedChange={(v) => set("wholesale_public", v)} />
           </label>
           <p className="text-xs text-muted-foreground sm:col-span-2">
-            El catálogo y las cuentas mayoristas llegan en la Fase 4.
+            Las solicitudes y las cuentas mayoristas se administran desde Clientes y mayoreo.
           </p>
         </TabsContent>
         <TabsContent value="facturacion" className="mt-4 grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2">
@@ -405,9 +507,17 @@ function Inner({ initial }: { initial: StoreSettings }) {
         </TabsContent>
       </Tabs>
 
-      <div className="sticky bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+0.5rem)] flex justify-end lg:bottom-4">
-        <Button size="lg" className="min-h-12 shadow-lg" onClick={save} disabled={pending}>
-          {pending && <Loader2 className="size-4 animate-spin" />} Guardar cambios
+      <div className="sticky bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+0.5rem)] z-10 flex flex-wrap items-center justify-end gap-3 rounded-lg border bg-card p-3 lg:bottom-4">
+        {saveMessage && (
+          <p
+            role={saveMessage.error ? "alert" : "status"}
+            className={saveMessage.error ? "text-sm text-destructive" : "text-sm"}
+          >
+            {saveMessage.text}
+          </p>
+        )}
+        <Button size="lg" className="min-h-12 w-full sm:w-auto" onClick={save} disabled={pending}>
+          {pending && <Loader2 className="size-4 animate-spin" />} {pending ? "Guardando cambios…" : "Guardar cambios"}
         </Button>
       </div>
     </div>

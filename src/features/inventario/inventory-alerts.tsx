@@ -42,6 +42,7 @@ export function InventoryAlerts() {
           <AlertTriangle className="size-5 text-destructive" aria-hidden />
           <span>
             <strong>{data.low}</strong> {data.low === 1 ? "frasco está" : "frascos están"} en o bajo el stock mínimo
+            <span className="block text-sm underline underline-offset-4">Ver existencias</span>
           </span>
         </Link>
       )}

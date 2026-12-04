@@ -16,7 +16,7 @@ export default function ProductsPage() {
     <>
       <PageHeader
         title="Productos"
-        description="Catálogo, presentaciones y precios al detalle. El stock por lotes llega en la Fase 2."
+        description="Edita el catálogo, las presentaciones y los precios al detalle. Consulta el stock por lotes en Existencias."
       />
       <Suspense>
         <Guard />

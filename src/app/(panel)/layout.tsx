@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { PanelProviders } from "@/features/panel/panel-providers";
 import { visibleNav } from "@/features/panel/nav";
 import { PanelNav } from "@/features/panel/panel-nav";
+import styles from "@/features/panel/panel.module.css";
 import { getStoreSettings, getTheme } from "@/features/tienda/data";
 import { requireStaff } from "@/lib/permissions/server";
 
@@ -16,15 +17,17 @@ async function PanelShell({ children }: { children: React.ReactNode }) {
   const [access, settings, theme] = await Promise.all([requireStaff(), getStoreSettings(), getTheme()]);
   return (
     <PanelProviders access={access} currencySymbol={settings.currency_symbol}>
-      <PanelNav
-        items={visibleNav(access)}
-        logoUrl={theme.logo_url}
-        businessName={settings.business_name}
-        email={access.email}
-      />
-      <main className="pb-safe-nav min-h-dvh lg:pl-64">
-        <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8">{children}</div>
-      </main>
+      <div className={`${styles.shell} min-h-dvh bg-background text-foreground lg:flex`}>
+        <PanelNav
+          items={visibleNav(access)}
+          logoUrl={theme.logo_url}
+          businessName={settings.business_name}
+          email={access.email}
+        />
+        <main className="pb-safe-nav min-w-0 flex-1">
+          <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8">{children}</div>
+        </main>
+      </div>
     </PanelProviders>
   );
 }

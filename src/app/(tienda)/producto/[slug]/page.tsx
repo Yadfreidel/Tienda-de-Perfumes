@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { ChevronLeft } from "lucide-react";
 import { ProductGrid } from "@/components/product/product-grid";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getAllProductSlugs, getProductBySlug, getRelatedProducts, getStoreSettings } from "@/features/tienda/data";
 import { GENDER_LABELS } from "@/features/tienda/types";
 import { ProductGallery } from "@/features/tienda/product-gallery";
@@ -26,7 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/producto/[slug]">
   };
 }
 
-export default async function ProductPage({ params }: PageProps<"/producto/[slug]">) {
+async function ProductDetails({ params }: PageProps<"/producto/[slug]">) {
   const { slug } = await params;
   const [product, settings] = await Promise.all([getProductBySlug(slug), getStoreSettings()]);
   if (!product) notFound();
@@ -104,5 +106,20 @@ export default async function ProductPage({ params }: PageProps<"/producto/[slug
         </section>
       )}
     </div>
+  );
+}
+
+export default function ProductPage(props: PageProps<"/producto/[slug]">) {
+  return (
+    <Suspense
+      fallback={
+        <div aria-busy="true" className="mx-auto grid max-w-7xl gap-8 px-4 py-10 lg:grid-cols-2">
+          <Skeleton className="aspect-square rounded-2xl" />
+          <Skeleton className="h-64 rounded-2xl" />
+        </div>
+      }
+    >
+      <ProductDetails {...props} />
+    </Suspense>
   );
 }

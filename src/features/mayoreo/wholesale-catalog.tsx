@@ -127,8 +127,12 @@ function VariantRow({
           <caption className="sr-only">Escalas de precio de {label}</caption>
           <thead className="text-muted-foreground">
             <tr>
-              <th className="text-left font-normal">Unidades del pedido</th>
-              <th className="text-right font-normal">Precio c/u</th>
+              <th scope="col" className="text-left font-normal">
+                Unidades del pedido
+              </th>
+              <th scope="col" className="text-right font-normal">
+                Precio c/u
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -138,7 +142,9 @@ function VariantRow({
                 <tr key={t.min_qty} className={cn(active && "font-semibold text-foreground")}>
                   <td>
                     {t.max_qty ? `${t.min_qty}–${t.max_qty}` : `${t.min_qty} o más`}
-                    {active && <span className="sr-only"> (escala actual)</span>}
+                    {active && (
+                      <span className="ml-1 rounded bg-accent px-1.5 py-0.5 text-accent-foreground">Actual</span>
+                    )}
                   </td>
                   <td className="text-right tabular-nums">{money(t.unit_price)}</td>
                 </tr>
@@ -212,9 +218,9 @@ function ProgressBar({ minQty, money }: { minQty: number; money: (v: number) => 
           <p className="text-xs text-muted-foreground" aria-live="polite">
             {p.missingForMin > 0
               ? `Faltan ${p.missingForMin} para el mínimo de ${p.minQty}`
-              : p.nextThreshold
-                ? `Con ${p.nextThreshold} unidades bajas a la siguiente escala`
-                : "Tienes el mejor precio disponible"}
+              : `Mínimo de ${p.minQty} unidades alcanzado`}
+            {p.nextThreshold !== null &&
+              ` · Faltan ${p.nextThreshold - p.units} para el siguiente tramo (${p.nextThreshold} unidades)`}
           </p>
         </div>
         <Button asChild className="min-h-11 shrink-0">
