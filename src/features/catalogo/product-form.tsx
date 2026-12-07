@@ -448,6 +448,7 @@ function ProductFormInner({
             Fotos y notas
           </h2>
           <ImageUpload
+            editPhoto
             label="Foto principal"
             folder="products"
             value={draft.image_url}
