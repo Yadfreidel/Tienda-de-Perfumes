@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import { CheckCircle2, Loader2, Lock, ShoppingBag } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/social";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -21,9 +22,10 @@ import { statusText } from "@/features/horario/status-banner";
 import { useStoreStatus } from "@/features/horario/status-provider";
 import type { StoreSettings } from "@/features/tienda/types";
 import { buildOrderMessage, buildWhatsAppUrl } from "@/features/whatsapp/order-message";
-import { formatMoney } from "@/lib/format/money";
+import { formatMoney, toCents } from "@/lib/format/money";
 import { cn } from "@/lib/utils";
 import { ORDER_ERRORS, orderRequestSchema, type CreatedOrder } from "./schema";
+import { goToAzul } from "./azul-checkout";
 
 type CheckoutSettings = Pick<
   StoreSettings,
@@ -43,12 +45,15 @@ export function Checkout({
   settings,
   kind = "retail",
   wholesaleMinQty = 1,
+  cardEnabled = false,
 }: {
   settings: CheckoutSettings;
   kind?: "retail" | "wholesale";
   wholesaleMinQty?: number;
+  cardEnabled?: boolean;
 }) {
   const hydrated = useHydrated();
+  const router = useRouter();
   const wholesale = kind === "wholesale";
   const retailItems = useCart((s) => s.items);
   const retailClear = useCart((s) => s.clear);
@@ -68,6 +73,8 @@ export function Checkout({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [cardSubmitting, setCardSubmitting] = useState(false);
+  const cardInFlight = useRef(false);
   const [created, setCreated] = useState<{ order: CreatedOrder; url: string } | null>(null);
 
   const zone = settings.shipping_zones.find((z) => z.name === zoneName);
@@ -79,8 +86,12 @@ export function Checkout({
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting || blocked) return;
-    const form = new FormData(event.currentTarget);
+    if (cardInFlight.current || submitting || blocked) return;
+    await submitOrder(event.currentTarget, false);
+  }
+
+  async function submitOrder(element: HTMLFormElement, card: boolean) {
+    const form = new FormData(element);
     const payload = {
       customer: {
         name: String(form.get("name") ?? ""),
@@ -110,6 +121,21 @@ export function Checkout({
     setErrors(fieldErrors);
     if (Object.keys(fieldErrors).length > 0) {
       setFormError("Revisa los campos marcados.");
+      return;
+    }
+
+    if (card && parsed.success) {
+      cardInFlight.current = true;
+      setCardSubmitting(true);
+      setFormError(null);
+      try {
+        setFormError(await goToAzul(parsed.data, toCents(totals.total), router.push));
+      } catch {
+        setFormError(ORDER_ERRORS.server_error);
+      } finally {
+        cardInFlight.current = false;
+        setCardSubmitting(false);
+      }
       return;
     }
 
@@ -399,6 +425,28 @@ export function Checkout({
               </dd>
             </div>
           </dl>
+          {cardEnabled && (
+            <>
+              <Button
+                type="button"
+                size="lg"
+                className="min-h-12 w-full"
+                disabled={submitting || cardSubmitting}
+                onClick={(event) => {
+                  const form = event.currentTarget.form;
+                  if (form && !cardInFlight.current && !submitting) void submitOrder(form, true);
+                }}
+              >
+                {cardSubmitting && <Loader2 className="size-5 animate-spin" />}
+                Pagar {formatMoney(totals.total, "RD$")} con tarjeta
+              </Button>
+              {closed && (
+                <p className="text-sm text-muted-foreground">
+                  Prepararemos tu pedido en el próximo horario de atención
+                </p>
+              )}
+            </>
+          )}
           {settings.free_shipping_over !== null && method === "delivery" && totals.shipping > 0 && (
             <p className="text-xs text-muted-foreground">Envío gratis desde {money(settings.free_shipping_over)}.</p>
           )}
@@ -438,7 +486,7 @@ export function Checkout({
           type="submit"
           size="lg"
           className={cn("min-h-12 w-full gap-2 text-base", !wholesale && "h-auto py-2 whitespace-normal")}
-          disabled={submitting || blocked || !status}
+          disabled={submitting || cardSubmitting || blocked || !status}
           data-testid="send-order"
         >
           {submitting ? <Loader2 className="size-5 animate-spin" /> : <WhatsAppIcon className="size-5" />}

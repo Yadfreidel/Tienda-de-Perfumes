@@ -34,7 +34,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (PRIVATE.test(url.pathname)) return;
+  if (PRIVATE.test(url.pathname) || url.pathname.startsWith("/carrito/pago/")) return;
 
   if (
     url.pathname.startsWith("/_next/static/") ||

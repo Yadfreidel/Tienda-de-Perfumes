@@ -115,3 +115,13 @@ Además del rol, se pueden conceder permisos extra a cada usuario en **Admin →
 - Hay un límite de pedidos por IP (con hash) y por teléfono.
 
 Más detalle en [docs/decisiones.md](docs/decisiones.md).
+
+## Pago con tarjeta en el sandbox de AZUL
+
+La opción está desactivada por defecto y el código apunta únicamente al ambiente de pruebas. Para probarla, aplica la migración `azul_payment` a una base de pruebas aislada. Configura en el servidor las variables `AZUL_*` de `.env.example` con el MID y la clave de **Página de Pago** del sandbox. Confirma con AZUL que el MID opera en DOP, usa el código de moneda que asignó al comercio y confirma que DCC y los descuentos de la pasarela están deshabilitados. Registra el origen HTTPS de retorno con AZUL y compila con `AZUL_ENABLE_TEST_PAYMENTS=true`. Vuelve a compilar si cambias estas variables. [Documentación técnica de AZUL](https://dev.azul.com.do/Pages/developer/pages/documents/index.aspx)
+
+El checkout usa el precio de detalle vigente, incluidas las ofertas del catálogo, y el cálculo de envío de los pedidos web. Para enviar el ITBIS sin cambiar el total, la tienda debe usar precios con impuesto incluido o tener tasa cero. Los pedidos con tarjeta se registran pendientes y reservan los lotes. El cobro confirmado aparece con estado «confirmado» en pedidos. La facturación de estos pedidos queda fuera del flujo actual del POS, que intentaría cobrar y descontar inventario de nuevo.
+
+AZUL devuelve el resultado firmado al navegador y no incluye firma al cancelar. Una cancelación sin firma, una interrupción o un resultado incierto conserva el pedido pendiente y la reserva. Concilia el `OrderNumber` (`reference` en `private.azul_attempts`), MID, DOP e importe en centavos con el registro del comercio en AZUL. Cuando AZUL confirme un resultado definitivo, un operador con acceso a la base de pruebas puede resolverlo con `public.resolve_azul_payment(id, reference, amount, status, rrn)`. Los estados finales son `paid`, `declined` y `cancelled`. Usa `paid` solo para un cobro confirmado con su RRN. La ausencia temporal de una transacción en el portal no es una cancelación definitiva. Tras conciliar, al recargar el resultado aparecerá el estado final.
+
+Con las credenciales de pruebas quedan por verificar los retornos reales de aprobación, rechazo y cancelación, la codificación y campos exactos de las firmas, y qué hace AZUL si el navegador reenvía al proveedor el mismo formulario con el mismo `OrderNumber`. La aplicación emite el formulario una sola vez por intento. Antes de habilitar cobros reales, confirma con AZUL su protección ante el reenvío del mismo formulario.

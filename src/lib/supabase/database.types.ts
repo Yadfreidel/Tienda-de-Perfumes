@@ -2452,6 +2452,15 @@ export type Database = {
       }
     }
     Functions: {
+      azul_payment_status: { Args: { p_id: string }; Returns: Json }
+      resolve_azul_payment: {
+        Args: { p_id: string; p_reference: string; p_amount: number; p_status: string; p_rrn?: string }
+        Returns: undefined
+      }
+      start_azul_payment: {
+        Args: { p_payload: Json; p_id: string; p_amount: number; p_merchant_id: string; p_currency_code: string }
+        Returns: Json
+      }
       add_customer_payment: { Args: { p_customer: string; p_method: string; p_amount: number; p_reference?: string }; Returns: Json }
       add_invoice_payment: { Args: { p_invoice: string; p_method: string; p_amount: number; p_reference?: string }; Returns: Json }
       adjust_stock: { Args: { p_variant: string; p_units: number; p_reason: string; p_note?: string }; Returns: undefined }
