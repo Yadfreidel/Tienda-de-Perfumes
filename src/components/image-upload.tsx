@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
+import { ProductPhotoEditor } from "@/components/product-photo-editor";
 import { Button } from "@/components/ui/button";
 import { uploadPublicImage } from "@/features/uploads/upload-image";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ export function ImageUpload({
   accept = "image/png,image/jpeg,image/webp",
   maxSide,
   round = false,
+  editPhoto = false,
 }: {
   value: string | null;
   onChange: (url: string | null) => void;
@@ -26,21 +28,24 @@ export function ImageUpload({
   accept?: string;
   maxSide?: number;
   round?: boolean;
+  editPhoto?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  async function onFile(file: File | undefined) {
-    if (!file) return;
+  const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
+
+  async function upload(file: File) {
     setBusy(true);
     try {
       onChange(await uploadPublicImage(file, folder, { maxSide }));
       toast.success("Imagen subida");
+      return true;
     } catch (e) {
       toast.error((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
-      if (input.current) input.current.value = "";
     }
   }
 
@@ -90,8 +95,18 @@ export function ImageUpload({
         accept={accept}
         className="sr-only"
         aria-label={label}
-        onChange={(e) => onFile(e.target.files?.[0])}
+        disabled={busy || !!selectedPhoto}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (!file) return;
+          if (editPhoto) setSelectedPhoto(file);
+          else void upload(file);
+        }}
       />
+      {selectedPhoto && (
+        <ProductPhotoEditor file={selectedPhoto} onClose={() => setSelectedPhoto(null)} onUpload={upload} />
+      )}
     </div>
   );
 }
