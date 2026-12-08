@@ -62,10 +62,10 @@ export default async function HomePage() {
             </div>
             <div className={styles.heroActions}>
               <Button asChild size="lg" className={styles.silver}>
-                <Link href="/catalogo">Explorar catálogo</Link>
+                <Link href="/catalogo" className={styles.heroCatalogLink}>Explorar catálogo</Link>
               </Button>
               <Button asChild size="lg" variant="outline" className={styles.pill}>
-                <Link href="/catalogo?decants=1">Probar con decants</Link>
+                <Link href="/catalogo?decants=1" className={styles.heroDecantsLink}>Probar con decants</Link>
               </Button>
             </div>
           </div>

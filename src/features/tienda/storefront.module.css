@@ -130,6 +130,79 @@
   min-width: 0;
 }
 
+.heroCatalogLink,
+.heroDecantsLink {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.heroCatalogLink::after,
+.heroDecantsLink::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  content: "";
+}
+
+.heroCatalogLink::after {
+  background: linear-gradient(
+    115deg,
+    transparent 37%,
+    color-mix(in oklab, var(--foreground) 36%, transparent) 50%,
+    transparent 63%
+  );
+}
+
+.heroDecantsLink::after {
+  bottom: auto;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 32%,
+    color-mix(in oklab, var(--warning) 85%, var(--foreground)) 50%,
+    transparent 68%
+  );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .heroCatalogLink:focus-visible::after,
+  .heroDecantsLink:focus-visible::after {
+    animation: hero-button-sweep 450ms ease-out;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .heroCatalogLink:hover::after,
+    .heroDecantsLink:hover::after {
+      animation: hero-button-sweep 450ms ease-out;
+    }
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .heroCatalogLink:active::after,
+  .heroDecantsLink:active::after {
+    opacity: 1;
+  }
+}
+
+@keyframes hero-button-sweep {
+  from {
+    opacity: 0;
+    transform: translateX(-72%);
+  }
+  22%,
+  72% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(72%);
+  }
+}
+
 .catalogDivider {
   --divider-amber: color-mix(in oklab, var(--warning) 78%, var(--foreground));
   position: relative;
