@@ -7,6 +7,13 @@ import { toast } from "sonner";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { OrderStatus } from "./status";
+import type { OrderPayment } from "./order-payment";
+
+export async function fetchOrderPayment(id: string) {
+  const { data, error } = await getBrowserSupabase().rpc("order_payment_info", { p_order: id });
+  if (error) throw error;
+  return data as unknown as OrderPayment | null;
+}
 
 export const ORDERS_PAGE_SIZE = 20;
 
@@ -27,7 +34,7 @@ export type OrderRow = Pick<
   | "scheduled"
   | "created_at"
   | "invoice_id"
->;
+> & { paymentState?: OrderPayment["status"] };
 
 export async function fetchOrders(params: { status: OrderStatus | "all" | "open"; search: string; page: number }) {
   let q = getBrowserSupabase()
@@ -53,7 +60,13 @@ export async function fetchOrders(params: { status: OrderStatus | "all" | "open"
   const from = (params.page - 1) * ORDERS_PAGE_SIZE;
   const { data, error, count } = await q.range(from, from + ORDERS_PAGE_SIZE - 1);
   if (error) throw error;
-  return { rows: data as OrderRow[], total: count ?? 0 };
+  const states = data.length
+    ? await getBrowserSupabase().rpc("list_order_payment_states", { p_orders: data.map((row) => row.id) })
+    : null;
+  if (states?.error) throw states.error;
+  const payments = states?.data as Record<string, OrderPayment["status"]> | null;
+  const rows: OrderRow[] = data.map((row) => ({ ...row, paymentState: payments?.[row.id] }));
+  return { rows, total: count ?? 0 };
 }
 
 export async function fetchOrderDetail(id: string) {

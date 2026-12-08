@@ -27,6 +27,7 @@ import { formatPhone } from "@/lib/format/phone";
 import { addInvoicePayment, returnInvoiceItems, voidInvoice } from "./actions";
 import { InvoiceStatusBadge } from "./invoice-status";
 import { fetchInvoice, type InvoiceDetail as Detail } from "./queries";
+import { OrderPayments } from "@/features/pedidos/order-payments";
 import { shareInvoicePdf } from "./share";
 import { PAYMENT_METHODS, type PaymentMethod } from "./ticket-math";
 
@@ -96,6 +97,8 @@ export function InvoiceDetail({ id }: { id: string }) {
           )}
         </div>
       </header>
+
+      {inv.order_id && <OrderPayments orderId={inv.order_id} showInvoice={false} />}
 
       <section className="grid gap-3 rounded-xl border bg-card p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <Info label="Fecha" value={formatDateTime(inv.created_at)} />

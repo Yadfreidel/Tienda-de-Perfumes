@@ -106,6 +106,7 @@ export function Checkout({
       notes: String(form.get("notes") ?? "") || undefined,
       items: items.map((i) => ({ variant_id: i.variantId, quantity: i.quantity })),
       scheduled: closed && scheduled,
+      whatsapp_opt_in: form.get("whatsapp-opt-in") === "on",
       kind,
       website: String(form.get("website") ?? ""),
     };
@@ -281,6 +282,10 @@ export function Checkout({
             />
             {err("customer.phone")}
           </div>
+          <label className="flex min-h-11 items-start gap-2 rounded-lg border bg-muted/35 p-3 text-sm">
+            <input type="checkbox" name="whatsapp-opt-in" className="mt-0.5 size-4 shrink-0 accent-primary" />
+            Acepto recibir por WhatsApp avisos de este pedido, la confirmación del pago y su comprobante.
+          </label>
           <div className="grid gap-2">
             <Label htmlFor="email">
               Correo <span className="text-muted-foreground">(opcional)</span>

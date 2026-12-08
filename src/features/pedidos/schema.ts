@@ -31,6 +31,7 @@ export const orderRequestSchema = z
       .min(1, "Tu carrito está vacío")
       .max(50, "Demasiados productos en un pedido"),
     scheduled: z.boolean().optional(),
+    whatsapp_opt_in: z.boolean().optional(),
     kind: z.enum(["retail", "wholesale"]).optional(),
     // Trampa para bots: debe llegar vacío.
     website: z.string().max(0).optional(),

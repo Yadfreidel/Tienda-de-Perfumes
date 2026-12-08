@@ -6,12 +6,13 @@ import "server-only";
  */
 import { getStoreSettings, getTheme } from "@/features/tienda/data";
 import { getServerSupabase } from "@/lib/supabase/server";
+import type { TypedSupabase } from "@/lib/supabase/server";
 import type { PaymentMethod } from "./ticket-math";
 
 export type TicketData = Awaited<ReturnType<typeof loadTicket>> & object;
 
-export async function loadTicket(id: string) {
-  const supabase = await getServerSupabase();
+export async function loadTicket(id: string, client?: TypedSupabase) {
+  const supabase = client ?? (await getServerSupabase());
   const [inv, items, payments, settings, theme] = await Promise.all([
     supabase
       .from("invoices")
@@ -33,7 +34,7 @@ export async function loadTicket(id: string) {
     getStoreSettings(),
     getTheme(),
   ]);
-  if (inv.error || !inv.data) return null;
+  if (inv.error || items.error || payments.error || !inv.data) return null;
   const cashier = inv.data.cashier as { full_name: string | null; email: string | null } | null;
   return {
     invoice: inv.data,

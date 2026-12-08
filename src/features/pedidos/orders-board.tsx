@@ -27,6 +27,23 @@ import {
   type OrderRow,
 } from "./panel-queries";
 import { NEXT_STATUS, ORDER_STATUSES, ORDER_STATUS_LABELS, isOrderStatus, type OrderStatus } from "./status";
+import { ORDER_PAYMENT_LABELS } from "./order-payment";
+import { OrderPayments } from "./order-payments";
+
+function deliveryStatus(order: OrderRow) {
+  if (order.status === "cancelled") return "Cancelada";
+  if (order.status === "delivered") return "Entregado";
+  if (order.status === "ready" && order.delivery_method === "pickup") return "Listo para retirar";
+  return order.delivery_method === "pickup" ? "Retiro pendiente" : "Envío pendiente";
+}
+
+function PaymentState({ state }: { state: OrderRow["paymentState"] }) {
+  return (
+    <span className={state === "paid" ? "text-success" : "text-muted-foreground"}>
+      {state ? ORDER_PAYMENT_LABELS[state] : "Por consultar"}
+    </span>
+  );
+}
 
 type Filter = OrderStatus | "all" | "open";
 
@@ -133,6 +150,9 @@ export function OrdersBoard() {
                     <p className="text-xs text-muted-foreground">
                       {formatDateTime(o.created_at)} · {o.delivery_method === "delivery" ? "Envío" : "Retiro"}
                     </p>
+                    <p className="text-xs">
+                      <PaymentState state={o.paymentState} />
+                    </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <OrderStatusBadge status={o.status} />
@@ -152,6 +172,7 @@ export function OrdersBoard() {
                   <th className="px-4 py-3 font-medium">Entrega</th>
                   <th className="px-4 py-3 font-medium">Fecha</th>
                   <th className="px-4 py-3 text-right font-medium">Total</th>
+                  <th className="px-4 py-3 font-medium">Pago</th>
                   <th className="px-4 py-3 font-medium">Estado</th>
                 </tr>
               </thead>
@@ -173,11 +194,12 @@ export function OrdersBoard() {
                       {o.customer_name}
                       <span className="block text-xs text-muted-foreground">{formatPhone(o.customer_phone)}</span>
                     </td>
-                    <td className="px-4 py-3">
-                      {o.delivery_method === "delivery" ? (o.delivery_zone ?? "Envío") : "Retiro"}
-                    </td>
+                    <td className="px-4 py-3">{deliveryStatus(o)}</td>
                     <td className="px-4 py-3 text-muted-foreground">{formatDateTime(o.created_at)}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{money(o.total)}</td>
+                    <td className="px-4 py-3">
+                      <PaymentState state={o.paymentState} />
+                    </td>
                     <td className="px-4 py-3">
                       <OrderStatusBadge status={o.status} />
                     </td>
@@ -236,7 +258,10 @@ function OrderDetailSheet({ order, onClose }: { order: OrderRow | null; onClose:
 
   return (
     <Sheet open={Boolean(order)} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg">
+      <SheetContent
+        side="right"
+        className="flex flex-col gap-0 overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
+      >
         {order && (
           <>
             <SheetHeader className="border-b p-4">
@@ -246,6 +271,7 @@ function OrderDetailSheet({ order, onClose }: { order: OrderRow | null; onClose:
               <SheetDescription>{formatDateTime(order.created_at)}</SheetDescription>
             </SheetHeader>
             <div className="flex flex-col gap-5 p-4">
+              <OrderPayments key={order.id} orderId={order.id} delivery={deliveryStatus(order)} allowConfirm />
               <section className="grid gap-1 text-sm">
                 <p className="text-base font-medium">{order.customer_name}</p>
                 <p>{formatPhone(order.customer_phone)}</p>
@@ -343,21 +369,12 @@ function OrderDetailSheet({ order, onClose }: { order: OrderRow | null; onClose:
                     ))}
                   </SelectContent>
                 </Select>
-                {order.invoice_id ? (
-                  <Button asChild variant="outline" className="min-h-11 gap-2">
-                    <Link href={`/pos/facturas/${order.invoice_id}`}>
-                      <ReceiptText className="size-4" /> Ver factura
+                {!order.invoice_id && order.status !== "cancelled" && can(access, "usar_pos") && (
+                  <Button asChild variant="secondary" className="min-h-11 gap-2">
+                    <Link href={`/pos?pedido=${order.id}`}>
+                      <ReceiptText className="size-4" /> Facturar en el punto de venta
                     </Link>
                   </Button>
-                ) : (
-                  order.status !== "cancelled" &&
-                  can(access, "usar_pos") && (
-                    <Button asChild variant="secondary" className="min-h-11 gap-2">
-                      <Link href={`/pos?pedido=${order.id}`}>
-                        <ReceiptText className="size-4" /> Facturar en el punto de venta
-                      </Link>
-                    </Button>
-                  )
                 )}
               </section>
             </div>

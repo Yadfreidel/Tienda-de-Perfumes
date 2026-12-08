@@ -4,7 +4,9 @@
  * 3) llama a create_order con la llave de servidor; la base recalcula precios
  *    y aplica el límite de intentos.
  */
+import { after } from "next/server";
 import { getStoreStatus } from "@/features/horario/store-status";
+import { processOrderNotices } from "@/features/whatsapp/order-notices";
 import { orderRequestSchema, type CreatedOrder } from "@/features/pedidos/schema";
 import { getHours, getStoreSettings } from "@/features/tienda/data";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -78,7 +80,7 @@ export async function POST(request: Request) {
     userId = null;
   }
 
-  const { data, error: rpcError } = await getAdminSupabase().rpc("create_order", {
+  const { data, error: rpcError } = await getAdminSupabase().rpc("create_order_with_whatsapp", {
     p_payload: {
       customer: order.customer,
       delivery: order.delivery,
@@ -88,6 +90,7 @@ export async function POST(request: Request) {
       kind: order.kind ?? "retail",
       ip_hash: clientIpHash(request),
       user_id: userId,
+      whatsapp_opt_in: order.whatsapp_opt_in === true,
     },
   });
 
@@ -103,5 +106,7 @@ export async function POST(request: Request) {
     return error("server_error", 500);
   }
 
-  return Response.json({ order: data as CreatedOrder }, { status: 201 });
+  const saved = data as CreatedOrder;
+  if (order.whatsapp_opt_in) after(() => processOrderNotices(saved.id));
+  return Response.json({ order: saved }, { status: 201 });
 }

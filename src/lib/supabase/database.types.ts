@@ -939,6 +939,25 @@ export type Database = {
           },
         ]
       }
+      order_whatsapp_outbox: {
+        Row: {
+          id: string
+          order_id: string
+          kind: string
+          state: string
+          created_at: string
+          updated_at: string
+          attempt_id: string | null
+          sender_id: string | null
+          provider_id: string | null
+          error: string | null
+          document_name: string | null
+          document_pdf: string | null
+        }
+        Insert: Partial<Database["public"]["Tables"]["order_whatsapp_outbox"]["Row"]> & { order_id: string; kind: string }
+        Update: Partial<Database["public"]["Tables"]["order_whatsapp_outbox"]["Row"]>
+        Relationships: []
+      }
       orders: {
         Row: {
           id: string
@@ -2469,6 +2488,27 @@ export type Database = {
       close_cash_session: { Args: { p_counted_cash: number; p_notes?: string }; Returns: Json }
       create_invoice: { Args: { p_payload: Json }; Returns: Json }
       create_order: { Args: { p_payload: Json }; Returns: Json }
+      create_order_with_whatsapp: { Args: { p_payload: Json }; Returns: Json }
+      start_azul_with_whatsapp: {
+        Args: { p_payload: Json; p_id: string; p_amount: number; p_merchant_id: string; p_currency_code: string }
+        Returns: Json
+      }
+      order_payment_info: { Args: { p_order: string }; Returns: Json }
+      list_order_payment_states: { Args: { p_orders: string[] }; Returns: Json }
+      confirm_order_payment: {
+        Args: { p_order: string; p_method: string; p_amount: number; p_reference?: string }
+        Returns: Json
+      }
+      retry_order_whatsapp: { Args: { p_order: string; p_kind: string }; Returns: boolean }
+      claim_order_whatsapp: {
+        Args: { p_order?: string }
+        Returns: Database["public"]["Tables"]["order_whatsapp_outbox"]["Row"][]
+      }
+      order_whatsapp_payload: { Args: { p_order: string }; Returns: Json }
+      record_order_whatsapp_status: {
+        Args: { p_attempt: string | null; p_sender: string; p_provider: string; p_state: string }
+        Returns: undefined
+      }
       current_level: { Args: never; Returns: number }
       default_branch_id: { Args: never; Returns: string }
       has_permission: { Args: { p_permission: string }; Returns: boolean }
