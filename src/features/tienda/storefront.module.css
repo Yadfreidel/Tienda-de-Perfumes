@@ -187,6 +187,95 @@
   }
 }
 
+.catalogRibbon,
+.footerRibbon {
+  --ribbon-silver: #a5a5a5;
+  background: #050505;
+  color: #f5f0e6;
+  border-bottom: 1px solid var(--ribbon-silver);
+  font-size: clamp(0.625rem, 2vw, 0.875rem);
+  letter-spacing: clamp(0.1em, 0.38vw, 0.24em);
+  line-height: 1.25;
+}
+
+.catalogRibbon .catalogDivider {
+  background: linear-gradient(90deg, #9a581d, #d1995c, #9a581d);
+}
+
+.footerRibbon {
+  margin-top: calc(4rem + var(--bottom-nav-height) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--ribbon-silver);
+  font-family: var(--font-heading), serif;
+}
+
+/* The home ribbon takes the place of the shared footer's top divider. */
+:global(main#contenido):has(.footerRibbon) {
+  padding-bottom: 0;
+}
+
+:global(main#contenido):has(.footerRibbon) + div > footer {
+  margin-top: 0;
+  border-top: 0;
+}
+
+@media (min-width: 1024px) {
+  .footerRibbon {
+    margin-top: 4rem;
+  }
+}
+
+.ribbonViewport {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: clamp(1.875rem, 3.2vw, 2.75rem);
+  overflow: hidden;
+}
+
+.ribbonLabel {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ribbonTrack {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ribbonLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ribbonTrack {
+    display: flex;
+    min-width: 0;
+    mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  }
+
+  .ribbonGroup {
+    display: flex;
+    flex: none;
+    justify-content: space-around;
+    min-width: 100%;
+    white-space: nowrap;
+    animation: ribbon-scroll 72s linear infinite;
+  }
+
+  .ribbonGroup span {
+    padding-inline: 0.6em;
+  }
+}
+
+@keyframes ribbon-scroll {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
 .shortcuts,
 .catalog {
   margin-inline: auto;

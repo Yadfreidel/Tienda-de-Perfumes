@@ -8,6 +8,27 @@ import { HomeMotion } from "@/features/tienda/home-motion";
 import scene from "@/features/tienda/hero-scene.module.css";
 import styles from "@/features/tienda/storefront.module.css";
 
+const ribbonText = "THE ART OF PRESENCE ✦ LIMEN 7 FRAGRANCES ✦";
+const ribbonRepeats = Array.from({ length: 6 }, (_, index) => index);
+
+function HomeRibbon({ placement }: { placement: "catalog" | "footer" }) {
+  return (
+    <div className={placement === "catalog" ? styles.catalogRibbon : styles.footerRibbon}>
+      {placement === "catalog" && <div className={styles.catalogDivider} data-home-divider aria-hidden="true" />}
+      <div className={styles.ribbonViewport}>
+        <p className={styles.ribbonLabel}>{ribbonText}</p>
+        <div className={styles.ribbonTrack} aria-hidden="true">
+          {[0, 1].map((group) => (
+            <div key={group} className={styles.ribbonGroup}>
+              {ribbonRepeats.map((repeat) => <span key={repeat}>{ribbonText}</span>)}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default async function HomePage() {
   const [settings, theme, featured, bestSellers, categories] = await Promise.all([
     getStoreSettings(),
@@ -79,7 +100,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className={styles.catalogDivider} data-home-divider aria-hidden="true" />
+      <HomeRibbon placement="catalog" />
       <nav aria-label="Categorías" className={styles.shortcuts}>
         <h2 className={styles.sectionTitle}>Explora el catálogo</h2>
         <ul className={styles.shortcutList}>
@@ -137,6 +158,7 @@ export default async function HomePage() {
           Muy pronto verás aquí nuestras fragancias.
         </p>
       )}
+      <HomeRibbon placement="footer" />
     </HomeMotion>
   );
 }
