@@ -1,6 +1,8 @@
+import { revalidateTag } from "next/cache";
 import { azulConfig, azulStatus } from "@/features/pedidos/azul";
 import { verifyAzulResponse } from "@/features/pedidos/azul-signature";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { TAGS } from "@/features/tienda/cache-tags";
 import { z } from "zod";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -29,6 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             p_rrn: result.rrn,
           });
           if (error) throw new Error("No se pudo registrar el resultado");
+          revalidateTag(TAGS.catalog, { expire: 0 });
         }
       }
     } catch {

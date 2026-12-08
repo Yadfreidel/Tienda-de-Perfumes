@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { revalidateTag } from "next/cache";
 import { getHours } from "@/features/tienda/data";
 import { getStoreStatus } from "@/features/horario/store-status";
 import { azulConfig, azulEnabled, azulForm } from "@/features/pedidos/azul";
 import { ORDER_ERRORS, orderRequestSchema } from "@/features/pedidos/schema";
 import { clientIpHash } from "@/lib/ip-hash";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { TAGS } from "@/features/tienda/cache-tags";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 const checkoutSchema = z.object({
@@ -44,6 +46,7 @@ export async function POST(request: Request) {
   if (result.changed !== undefined) return Response.json({ changed: result.changed }, { status: 409 });
   if (result.existing) return Response.json({ existing: true });
   if (!result.reference) return Response.json({ error: "server_error" }, { status: 500 });
+  revalidateTag(TAGS.catalog, { expire: 0 });
   return Response.json(azulForm(config, id, result.reference, result.amount, result.tax), {
     headers: { "Cache-Control": "no-store" },
   });

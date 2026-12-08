@@ -12,6 +12,8 @@ export type CatalogVariant = {
   compare_at_price: number | null;
   /** Hay existencia para vender al menos una unidad. */
   in_stock: boolean;
+  /** Unidades vendibles informadas por la vista del catálogo. */
+  available_units?: number;
 };
 
 export type CatalogProduct = {

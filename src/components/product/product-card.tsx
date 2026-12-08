@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AddToCartButton } from "@/features/carrito/add-to-cart-button";
-import { defaultVariant, toCartItem, variantLabel } from "@/features/tienda/variant";
+import { defaultVariant, isLowStock, toCartItem, variantLabel } from "@/features/tienda/variant";
 import type { CatalogProduct } from "@/features/tienda/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,14 @@ export function ProductCard({
                 Agotado
               </Badge>
             )}
+            {variant?.in_stock &&
+              (isLowStock(variant) ? (
+                <Badge className="border-warning/40 bg-warning/15 text-warning">Casi agotado</Badge>
+              ) : (
+                <Badge variant="secondary" className="backdrop-blur">
+                  Disponible
+                </Badge>
+              ))}
             {onSale && !soldOut && <Badge className="bg-destructive text-white">Oferta</Badge>}
             {product.has_decants && (
               <Badge variant="secondary" className="backdrop-blur">

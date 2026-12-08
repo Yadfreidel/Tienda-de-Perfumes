@@ -27,8 +27,16 @@ const OUT_REASONS: AdjustReason[] = ["merma", "rotura", "regalo", "muestra", "ot
 const IN_REASONS: AdjustReason[] = ["hallazgo", "otro"];
 
 /** Ajuste con motivo obligatorio: salida (merma, rotura…) o entrada (encontrado). */
-export function AdjustDialog({ row, onClose, onDone }: Props) {
-  const [direction, setDirection] = useState<"out" | "in">("out");
+export function AdjustDialog({
+  row,
+  onClose,
+  onDone,
+  initialDirection = "out",
+}: Omit<Props, "row"> & {
+  row: Pick<StockRow, "variant_id" | "product_name" | "size_ml" | "remaining_ml"> | null;
+  initialDirection?: "out" | "in";
+}) {
+  const [direction, setDirection] = useState(initialDirection);
   const [units, setUnits] = useState("1");
   const [unit, setUnit] = useState<"frascos" | "ml">("frascos");
   const [reason, setReason] = useState<AdjustReason | "">("");

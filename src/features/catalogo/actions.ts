@@ -7,6 +7,7 @@
  */
 import { updateTag } from "next/cache";
 import type { PostgrestError } from "@supabase/supabase-js";
+import { z } from "zod";
 import { TAGS } from "@/features/tienda/cache-tags";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { namedSchema, productInputSchema, type ProductInput } from "./schemas";
@@ -41,7 +42,8 @@ function slugify(text: string): string {
 
 type SaveProductResult = { ok: true; data: { id: string } } | { ok: false; error: string; path?: (string | number)[] };
 
-export async function saveProduct(input: ProductInput): Promise<SaveProductResult> {
+export async function saveProduct(input: ProductInput, requestId: string): Promise<SaveProductResult> {
+  if (!z.uuid().safeParse(requestId).success) return { ok: false, error: "Identificador de guardado inválido." };
   const parsed = productInputSchema.safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -52,10 +54,36 @@ export async function saveProduct(input: ProductInput): Promise<SaveProductResul
     };
   }
   const supabase = await getServerSupabase();
-  // Una sola transacción en la base (save_product); RLS aplica al usuario.
-  const { data, error } = await supabase.rpc("save_product", { p_product: parsed.data });
+  const { data, error } = await supabase.rpc("save_product_with_inventory", {
+    p_product: parsed.data,
+    p_request: requestId,
+  });
   if (error || !data) {
     let path: (string | number)[] | undefined;
+    if (error?.message === "product_request_changed") {
+      return {
+        ok: false,
+        error: "Este intento ya se guardó con otros datos. Abre el producto desde el listado para editarlo.",
+      };
+    }
+    if (error?.message === "initial_stock_permission") {
+      return { ok: false, error: "Necesitas permiso de inventario para registrar existencias iniciales." };
+    }
+    if (error && ["invalid_initial_units", "invalid_initial_cost", "invalid_initial_variant"].includes(error.message)) {
+      const index = Number(error.details);
+      const cost = error.message === "invalid_initial_cost";
+      const path =
+        Number.isInteger(index) && index >= 0 && index < parsed.data.variants.length
+          ? ["variants", index, cost ? "initial_unit_cost" : "initial_units"]
+          : ["variants"];
+      return {
+        ok: false,
+        path,
+        error: cost
+          ? "Revisa el costo por frasco."
+          : "Revisa la cantidad inicial. Solo los frascos nuevos admiten esta entrada.",
+      };
+    }
     if (error?.code === "23505") {
       const field = /sku/.test(error.message) ? "sku" : /barcode/.test(error.message) ? "barcode" : null;
       if (field) {
@@ -96,28 +124,55 @@ export async function setProductActive(id: string, active: boolean): Promise<Act
   return { ok: true };
 }
 
-export async function saveBrand(input: unknown): Promise<ActionResult> {
-  const parsed = namedSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
-  const { id, name, active } = parsed.data;
-  const supabase = await getServerSupabase();
-  const { error } = id
-    ? await supabase.from("brands").update({ name, active }).eq("id", id)
-    : await supabase.from("brands").insert({ name, active, slug: slugify(name) });
-  if (error) return { ok: false, error: dbError(error) };
-  updateTag(TAGS.catalog);
-  return { ok: true };
-}
+export type NamedRow = { id: string; name: string; active: boolean; sort_order?: number };
+type NamedResult = { ok: true; data: NamedRow; cacheWarning?: true } | { ok: false; error: string };
 
-export async function saveCategory(input: unknown): Promise<ActionResult> {
+async function saveNamed(kind: "brands" | "categories", input: unknown): Promise<NamedResult> {
   const parsed = namedSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   const { id, name, active, sort_order } = parsed.data;
+  const noun = kind === "brands" ? "marca" : "categoría";
   const supabase = await getServerSupabase();
-  const { error } = id
-    ? await supabase.from("categories").update({ name, active, sort_order }).eq("id", id)
-    : await supabase.from("categories").insert({ name, active, sort_order, slug: slugify(name) });
-  if (error) return { ok: false, error: dbError(error) };
-  updateTag(TAGS.catalog);
-  return { ok: true };
+  const slug = slugify(name) || (kind === "brands" ? "marca" : "categoria");
+  function write(candidate: string) {
+    if (kind === "brands") {
+      const table = supabase.from("brands");
+      const query = id ? table.update({ name, active }).eq("id", id) : table.insert({ name, active, slug: candidate });
+      return query.select("id, name, active").maybeSingle();
+    }
+    const table = supabase.from("categories");
+    const values = { name, active, sort_order };
+    const query = id ? table.update(values).eq("id", id) : table.insert({ ...values, slug: candidate });
+    return query.select("id, name, active, sort_order").maybeSingle();
+  }
+  let result = await write(slug);
+  if (!id && result.error?.code === "23505" && result.error.message.includes(kind + "_slug_key")) {
+    result = await write(slug.slice(0, 43) + "-" + crypto.randomUUID());
+  }
+  if (result.error?.code === "23505" && result.error.message.includes(kind + "_name_key")) {
+    return { ok: false, error: `Ya existe una ${noun} con ese nombre.` };
+  }
+  if (result.error) {
+    if (result.status === 0 || result.status >= 500) {
+      return { ok: false, error: "No se pudo confirmar el guardado. Revisa la lista antes de reintentar." };
+    }
+    if (result.error.code === "42501") return { ok: false, error: `No tienes permiso para guardar esta ${noun}.` };
+    return { ok: false, error: `No se pudo guardar la ${noun}. Revisa los datos e inténtalo de nuevo.` };
+  }
+  if (!result.data) return { ok: false, error: `No se encontró la ${noun} o no tienes permiso para editarla.` };
+  try {
+    updateTag(TAGS.catalog);
+  } catch (error) {
+    console.error("El catálogo se guardó, pero falló la invalidación de su caché", error);
+    return { ok: true, data: result.data, cacheWarning: true };
+  }
+  return { ok: true, data: result.data };
+}
+
+export async function saveBrand(input: unknown): Promise<NamedResult> {
+  return saveNamed("brands", input);
+}
+
+export async function saveCategory(input: unknown): Promise<NamedResult> {
+  return saveNamed("categories", input);
 }

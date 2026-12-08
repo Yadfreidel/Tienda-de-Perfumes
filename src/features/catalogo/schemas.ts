@@ -1,6 +1,24 @@
 import { z } from "zod";
 
 const money = z.coerce.number().min(0, "No puede ser negativo").max(10_000_000).multipleOf(0.01, "Máximo 2 decimales");
+const initialUnits = z
+  .union([z.number(), z.string().trim().regex(/^\d*$/, "Escribe una cantidad entera no negativa").transform(Number)])
+  .pipe(
+    z
+      .number()
+      .int("Escribe una cantidad entera no negativa")
+      .min(0, "La cantidad no puede ser negativa")
+      .max(100_000_000, "La cantidad máxima es 100 000 000"),
+  );
+const initialCost = z
+  .union([z.number(), z.string().trim().min(1, "Indica el costo por frasco").transform(Number)])
+  .pipe(
+    z
+      .number()
+      .min(0, "El costo no puede ser negativo")
+      .max(10_000_000, "El costo máximo es RD$ 10 000 000")
+      .multipleOf(0.0001, "El costo admite hasta 4 decimales"),
+  );
 const optionalText = (max: number) =>
   z
     .string()
@@ -23,6 +41,8 @@ export const variantInputSchema = z.object({
     .optional()
     .transform((v) => v ?? null),
   active: z.boolean().default(true),
+  initial_units: initialUnits.optional(),
+  initial_unit_cost: initialCost.optional(),
 });
 
 const notes = z.array(z.string().trim().min(1).max(40)).max(15).default([]);
@@ -56,6 +76,22 @@ export const productInputSchema = z
           path: ["variants", i, "compare_at_price"],
           message: "El precio anterior debe ser mayor al actual",
         });
+      }
+      if ((v.initial_units ?? 0) > 0) {
+        if (v.id || v.kind !== "bottle") {
+          ctx.addIssue({
+            code: "custom",
+            path: ["variants", i, "initial_units"],
+            message: "Solo los frascos nuevos admiten inventario inicial",
+          });
+        }
+        if (v.initial_unit_cost === undefined) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["variants", i, "initial_unit_cost"],
+            message: "Indica el costo por frasco para registrar el inventario inicial",
+          });
+        }
       }
     });
     if (p.variants.some((v) => v.kind === "decant") && !p.variants.some((v) => v.kind === "bottle")) {

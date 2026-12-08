@@ -1,6 +1,11 @@
 import type { CartItem } from "@/features/carrito/cart-math";
 import type { CatalogProduct, CatalogVariant } from "./types";
 
+export function isLowStock(variant: CatalogVariant): boolean {
+  const units = variant.available_units ?? 0;
+  return variant.in_stock && units >= 1 && units <= 3;
+}
+
 /** Igual que la etiqueta que guarda create_order: "100 ml" o "Decant 10 ml". */
 export function variantLabel(v: Pick<CatalogVariant, "kind" | "size_ml">): string {
   const ml = Number(v.size_ml).toString();

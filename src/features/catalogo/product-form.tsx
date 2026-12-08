@@ -24,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { AdjustDialog } from "@/features/inventario/stock-dialogs";
 import { usePanel } from "@/features/panel/panel-providers";
 import { defaultVariant, variantLabel } from "@/features/tienda/variant";
 import { GENDER_LABELS, type CatalogVariant } from "@/features/tienda/types";
@@ -41,6 +42,8 @@ type VariantDraft = {
   size_ml: string;
   retail_price: string;
   compare_at_price: string;
+  initial_units?: string;
+  initial_unit_cost?: string;
   active: boolean;
 };
 
@@ -296,10 +299,67 @@ function CatalogPreview({ draft, brand, currency }: { draft: Draft; brand: strin
   );
 }
 
+function AddUnitsButton({ variantId }: { variantId: string }) {
+  const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const stock = useQuery({
+    queryKey: ["stock", "variant", variantId],
+    enabled: open,
+    queryFn: async () => {
+      const { data, error } = await getBrowserSupabase()
+        .from("inventory_levels")
+        .select("variant_id, product_name, size_ml, remaining_ml")
+        .eq("variant_id", variantId)
+        .single();
+      if (error) throw error;
+      return {
+        variant_id: variantId,
+        product_name: data.product_name ?? "",
+        size_ml: Number(data.size_ml),
+        remaining_ml: Number(data.remaining_ml),
+      };
+    },
+  });
+  return (
+    <div className="space-y-1">
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11"
+        disabled={open && stock.isFetching}
+        onClick={() => {
+          if (open) void stock.refetch();
+          else setOpen(true);
+        }}
+      >
+        {open && stock.isFetching ? "Consultando existencias…" : "Agregar unidades"}
+      </Button>
+      {open && stock.isError && (
+        <p role="alert" className="text-xs text-destructive">
+          No se pudo consultar esta presentación. Intenta de nuevo.
+        </p>
+      )}
+      {open && stock.data && !stock.isError && (
+        <AdjustDialog
+          row={stock.data}
+          initialDirection="in"
+          onClose={() => setOpen(false)}
+          onDone={() => {
+            void queryClient.invalidateQueries({ queryKey: ["stock"] });
+            void queryClient.invalidateQueries({ queryKey: ["lots"] });
+            void queryClient.invalidateQueries({ queryKey: ["inventory-alerts"] });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 function ProductFormInner({ initial, brands, categories }: { initial: Draft; brands: Option[]; categories: Option[] }) {
   const { access, currencySymbol } = usePanel();
   const queryClient = useQueryClient();
   const canPrice = can(access, "editar_precios");
+  const canStock = can(access, "gestionar_inventario");
   const editing = Boolean(initial.id);
   const [draft, setDraft] = useState<Draft>(initial);
   const [error, setError] = useState<FieldError | null>(null);
@@ -309,6 +369,7 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
   const hasActiveVariant = draft.variants.some((variant) => variant.active);
   const visibleInStore = draft.active && hasActiveVariant;
   const saving = useRef(false);
+  const requestId = useRef<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const successHeading = useRef<HTMLHeadingElement>(null);
 
@@ -383,6 +444,11 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
       size_ml: variant.size_ml,
       retail_price: variant.retail_price,
       compare_at_price: variant.compare_at_price === "" ? null : variant.compare_at_price,
+      initial_units: !variant.id && variant.kind === "bottle" ? variant.initial_units : undefined,
+      initial_unit_cost:
+        !variant.id && variant.kind === "bottle" && Number(variant.initial_units) > 0
+          ? variant.initial_unit_cost?.trim() || undefined
+          : undefined,
       active: variant.active,
     }));
     const payload = {
@@ -415,17 +481,22 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
     setError(null);
     start(async () => {
       try {
-        const result = await saveProduct(payload);
+        const result = await saveProduct(payload, (requestId.current ??= crypto.randomUUID()));
         if (!result.ok) {
           setError({ message: result.error, field: fieldId(result.path) });
           return;
         }
         void queryClient.invalidateQueries({ queryKey: ["products"] });
+        void queryClient.invalidateQueries({ queryKey: ["stock"] });
+        void queryClient.invalidateQueries({ queryKey: ["inventory-alerts"] });
         if (initial.id) void queryClient.invalidateQueries({ queryKey: ["product-edit", initial.id] });
         setSaved(true);
         toast.success("Producto guardado");
       } catch {
-        setError({ message: "No se pudo guardar el producto. Revisa el listado antes de volver a intentarlo." });
+        setError({
+          message:
+            "No se pudo confirmar el guardado. Puedes volver a enviar estos mismos datos sin duplicar la entrada.",
+        });
       } finally {
         saving.current = false;
       }
@@ -452,6 +523,7 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
               type="button"
               className="min-h-11"
               onClick={() => {
+                requestId.current = null;
                 setDraft(initial);
                 setSaved(false);
               }}
@@ -524,6 +596,7 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
             )}
             {draft.variants.map((variant, index) => {
               const id = (key: keyof VariantDraft) => fieldId(["variants", index, key])!;
+              const showInitialStock = canStock && !variant.id && variant.kind === "bottle";
               const skuField = (
                 <div className="grid min-w-0 gap-1">
                   <Label htmlFor={id("sku")}>
@@ -548,7 +621,11 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
                   <legend className="px-1 text-sm font-semibold">
                     {index === 0 ? "Primera presentación" : "Presentación " + (index + 1)}
                   </legend>
-                  <div className="grid gap-3 sm:grid-cols-3">
+                  <div
+                    className={
+                      showInitialStock ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-4" : "grid gap-3 sm:grid-cols-3"
+                    }
+                  >
                     <div className="grid min-w-0 gap-1">
                       <Label htmlFor={id("kind")}>Tipo</Label>
                       <Select
@@ -594,7 +671,37 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
                       />
                       {fieldMessage(id("retail_price"))}
                     </div>
+                    {showInitialStock && (
+                      <div className="grid min-w-0 content-start gap-1">
+                        <Label htmlFor={id("initial_units")}>Cantidad inicial</Label>
+                        <Input
+                          id={id("initial_units")}
+                          className="h-11"
+                          inputMode="numeric"
+                          placeholder="0"
+                          value={variant.initial_units ?? ""}
+                          onChange={(event) => setVariant(index, { initial_units: event.target.value })}
+                          {...inputError(id("initial_units"))}
+                        />
+                        {fieldMessage(id("initial_units"))}
+                      </div>
+                    )}
                   </div>
+                  {showInitialStock && Number(variant.initial_units) > 0 && (
+                    <div className="grid min-w-0 gap-1 sm:max-w-64">
+                      <Label htmlFor={id("initial_unit_cost")}>Costo por frasco, RD$ (obligatorio)</Label>
+                      <Input
+                        id={id("initial_unit_cost")}
+                        className="h-11"
+                        inputMode="decimal"
+                        required
+                        value={variant.initial_unit_cost ?? ""}
+                        onChange={(event) => setVariant(index, { initial_unit_cost: event.target.value })}
+                        {...inputError(id("initial_unit_cost"))}
+                      />
+                      {fieldMessage(id("initial_unit_cost"))}
+                    </div>
+                  )}
                   <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                     {variant.id && skuField}
                     <div className="flex items-end gap-2 sm:self-end">
@@ -622,6 +729,7 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
                       )}
                     </div>
                   </div>
+                  {canStock && variant.id && variant.kind === "bottle" && <AddUnitsButton variantId={variant.id} />}
                   <details className="border-t pt-1">
                     <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">Más datos</summary>
                     <div className="grid gap-3 pt-1 sm:grid-cols-2">

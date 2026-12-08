@@ -135,6 +135,10 @@ function normalizeVariants(v: Json | null): CatalogVariant[] {
       retail_price: Number(x.retail_price),
       compare_at_price: x.compare_at_price == null ? null : Number(x.compare_at_price),
       in_stock: x.in_stock !== false,
+      available_units:
+        typeof x.available_units === "number" && Number.isSafeInteger(x.available_units) && x.available_units >= 0
+          ? x.available_units
+          : undefined,
     }));
 }
 

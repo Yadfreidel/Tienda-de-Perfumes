@@ -4,17 +4,20 @@ import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Price } from "@/components/product/price";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { AddToCartButton } from "@/features/carrito/add-to-cart-button";
 import { WaitlistForm } from "@/features/inventario/waitlist-form";
-import { clampQuantity } from "@/features/carrito/cart-math";
+import { clampQuantity, MAX_QTY_PER_LINE } from "@/features/carrito/cart-math";
 import { cn } from "@/lib/utils";
 import type { CatalogProduct } from "./types";
-import { defaultVariant, toCartItem, variantLabel } from "./variant";
+import { defaultVariant, isLowStock, toCartItem, variantLabel } from "./variant";
 
 export function VariantPicker({ product, currencySymbol }: { product: CatalogProduct; currencySymbol: string }) {
   const [variantId, setVariantId] = useState(defaultVariant(product)?.id);
   const [qty, setQty] = useState(1);
-  const variant = product.variants.find((v) => v.id === variantId);
+  const variant = product.variants.find((v) => v.id === variantId) ?? defaultVariant(product);
+  const maxQty = Math.min(MAX_QTY_PER_LINE, variant?.available_units ?? MAX_QTY_PER_LINE);
+  const selectedQty = Math.min(qty, maxQty);
   const bottles = product.variants.filter((v) => v.kind === "bottle");
   const decants = product.variants.filter((v) => v.kind === "decant");
 
@@ -28,10 +31,10 @@ export function VariantPicker({ product, currencySymbol }: { product: CatalogPro
               key={v.id}
               type="button"
               onClick={() => setVariantId(v.id)}
-              aria-pressed={v.id === variantId}
+              aria-pressed={v.id === variant?.id}
               className={cn(
                 "flex min-h-11 min-w-24 flex-col items-center justify-center rounded-lg border px-4 py-2 text-sm transition-colors",
-                v.id === variantId
+                v.id === variant?.id
                   ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary"
                   : "text-muted-foreground hover:border-primary/50",
                 !v.in_stock && "border-dashed",
@@ -62,6 +65,23 @@ export function VariantPicker({ product, currencySymbol }: { product: CatalogPro
       )}
       {group("Frasco", bottles)}
       {group("Decant (muestra)", decants)}
+      {variant && (
+        <div className="flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
+          {isLowStock(variant) ? (
+            <>
+              <Badge className="border-warning/40 bg-warning/15 text-warning">Casi agotado</Badge>
+              <span>{variant.available_units === 1 ? "Queda 1" : `Solo quedan ${variant.available_units}`}</span>
+            </>
+          ) : (
+            <>
+              <Badge variant="secondary">{variant.in_stock ? "Disponible" : "Agotado"}</Badge>
+              {variant.in_stock && variant.available_units !== undefined && (
+                <span className="text-muted-foreground">{variant.available_units} unidades</span>
+              )}
+            </>
+          )}
+        </div>
+      )}
       {decants.length > 0 && (
         <p className="-mt-2 text-xs text-muted-foreground">
           Los decants se preparan del mismo frasco original: ideal para probar antes de comprar el frasco completo.
@@ -81,19 +101,20 @@ export function VariantPicker({ product, currencySymbol }: { product: CatalogPro
                 variant="ghost"
                 size="icon"
                 className="size-12"
-                onClick={() => setQty((q) => clampQuantity(q - 1))}
+                onClick={() => setQty(clampQuantity(selectedQty - 1))}
                 aria-label="Restar uno"
               >
                 <Minus className="size-4" />
               </Button>
               <span className="w-10 text-center tabular-nums" aria-live="polite">
-                {qty}
+                {selectedQty}
               </span>
               <Button
                 variant="ghost"
                 size="icon"
                 className="size-12"
-                onClick={() => setQty((q) => clampQuantity(q + 1))}
+                disabled={selectedQty >= maxQty}
+                onClick={() => setQty(clampQuantity(selectedQty + 1))}
                 aria-label="Sumar uno"
               >
                 <Plus className="size-4" />
@@ -101,7 +122,7 @@ export function VariantPicker({ product, currencySymbol }: { product: CatalogPro
             </div>
           </div>
           <AddToCartButton
-            item={toCartItem(product, variant, qty)}
+            item={toCartItem(product, variant, selectedQty)}
             size="lg"
             label="Agregar al carrito"
             className="min-h-12 grow text-base"

@@ -2489,6 +2489,7 @@ export type Database = {
       review_wholesale_application: { Args: { p_id: string; p_approve: boolean; p_note?: string; p_credit_limit?: number; p_credit_days?: number }; Returns: Json }
       save_business_hours: { Args: { p_hours: Json }; Returns: undefined }
       save_product: { Args: { p_product: Json }; Returns: string }
+      save_product_with_inventory: { Args: { p_product: Json; p_request: string }; Returns: string }
       set_customer_wholesale: { Args: { p_customer: string; p_wholesale: boolean }; Returns: undefined }
       set_stock_count: { Args: { p_variant: string; p_counted_ml: number; p_note?: string }; Returns: number }
       slugify: { Args: { p_text: string }; Returns: string }
