@@ -1,10 +1,21 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, ChevronDown, Eye, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Price } from "@/components/product/price";
+import { ProductImage } from "@/components/product/product-image";
 import { ImageUpload } from "@/components/image-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,13 +25,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { usePanel } from "@/features/panel/panel-providers";
-import { GENDER_LABELS } from "@/features/tienda/types";
+import { defaultVariant, variantLabel } from "@/features/tienda/variant";
+import { GENDER_LABELS, type CatalogVariant } from "@/features/tienda/types";
 import { can } from "@/lib/permissions/access";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import { saveProduct } from "./actions";
 import { parseNotes, productInputSchema } from "./schemas";
 
 type VariantDraft = {
+  rowKey?: string;
   id?: string;
   sku: string;
   barcode: string;
@@ -50,8 +63,8 @@ type Draft = {
 
 const NONE = "__none";
 
-const emptyVariant = (kind: "bottle" | "decant" = "bottle", sku = ""): VariantDraft => ({
-  sku,
+const emptyVariant = (kind: "bottle" | "decant" = "bottle"): VariantDraft => ({
+  sku: "",
   barcode: "",
   kind,
   size_ml: kind === "bottle" ? "100" : "10",
@@ -132,7 +145,7 @@ export function ProductForm({ productId }: { productId?: string }) {
   });
 
   if (options.isLoading || (productId && product.isLoading)) return <Skeleton className="h-[600px] rounded-xl" />;
-  if (options.error || product.error) {
+  if ((!options.data && options.error) || (!product.data && product.error)) {
     return <p className="text-destructive">No se pudo cargar: {((options.error ?? product.error) as Error).message}</p>;
   }
   return (
@@ -145,361 +158,687 @@ export function ProductForm({ productId }: { productId?: string }) {
   );
 }
 
-function ProductFormInner({
-  initial,
-  brands,
-  categories,
-}: {
-  initial: Draft;
-  brands: { id: string; name: string }[];
-  categories: { id: string; name: string }[];
-}) {
-  const router = useRouter();
-  const { access } = usePanel();
-  const canPrice = can(access, "editar_precios");
-  const [draft, setDraft] = useState<Draft>(initial);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
-  const setVariant = (i: number, patch: Partial<VariantDraft>) =>
-    setDraft((d) => ({ ...d, variants: d.variants.map((v, j) => (j === i ? { ...v, ...patch } : v)) }));
+type Option = { id: string; name: string };
+type FieldError = { message: string; field?: string };
 
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+function fieldId(path: readonly PropertyKey[] = []) {
+  const [field, index, attribute] = path;
+  if (field === "variants")
+    return typeof index === "number" && attribute ? "v-" + index + "-" + String(attribute) : "p-variants";
+  return typeof field === "string" ? "p-" + field : undefined;
+}
+
+function BrandPicker({
+  brands,
+  value,
+  onChange,
+}: {
+  brands: Option[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const normalize = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+  const term = normalize(search.trim());
+  const results = brands.filter((brand) => normalize(brand.name).includes(term));
+  function select(id: string) {
+    onChange(id);
+    setOpen(false);
+  }
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setSearch("");
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button id="p-brand_id" type="button" variant="outline" className="min-h-11 min-w-0 justify-between">
+          <span className="truncate">{brands.find((brand) => brand.id === value)?.name ?? "Sin marca"}</span>
+          <ChevronDown aria-hidden />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85dvh] grid-rows-[auto_auto_minmax(0,1fr)]">
+        <DialogHeader>
+          <DialogTitle>Elegir marca</DialogTitle>
+          <DialogDescription>Selecciona una marca existente o deja el producto sin marca.</DialogDescription>
+        </DialogHeader>
+        <Input
+          aria-label="Buscar marca"
+          placeholder="Buscar marca"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <ul className="min-h-0 overflow-y-auto p-1">
+          {!term && (
+            <li>
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11 w-full justify-start"
+                onClick={() => select("")}
+              >
+                Sin marca
+              </Button>
+            </li>
+          )}
+          {results.map((brand) => (
+            <li key={brand.id}>
+              <Button
+                type="button"
+                variant={brand.id === value ? "secondary" : "ghost"}
+                className="h-auto min-h-11 w-full justify-start text-left whitespace-normal"
+                onClick={() => select(brand.id)}
+              >
+                {brand.name}
+              </Button>
+            </li>
+          ))}
+          {!results.length && (
+            <li className="p-2 text-sm text-muted-foreground" role="status">
+              No hay marcas que coincidan.
+            </li>
+          )}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CatalogPreview({ draft, brand, currency }: { draft: Draft; brand: string | null; currency: string }) {
+  const variants: CatalogVariant[] = draft.variants
+    .filter((variant) => variant.active)
+    .map((variant, index) => ({
+      id: variant.id ?? String(index),
+      sku: variant.sku,
+      kind: variant.kind,
+      size_ml: Number(variant.size_ml),
+      retail_price: variant.retail_price.trim() === "" ? NaN : Number(variant.retail_price),
+      compare_at_price: variant.compare_at_price.trim() === "" ? null : Number(variant.compare_at_price),
+      in_stock: false,
+    }));
+  const variant = defaultVariant({ variants: variants.filter((item) => item.size_ml > 0) });
+  const name = draft.name.trim() || "Nombre del perfume";
+  const notes = [...parseNotes(draft.notes_top), ...parseNotes(draft.notes_heart)].slice(0, 3);
+  return (
+    <div className="space-y-2">
+      <article className="overflow-hidden rounded-xl border bg-card" aria-label="Tarjeta del catálogo">
+        <div className="relative">
+          <ProductImage src={draft.image_url} alt={name} brand={brand} sizes="288px" />
+          {variants.some((variant) => variant.kind === "decant") && (
+            <Badge variant="secondary" className="absolute top-2 left-2">
+              Decants
+            </Badge>
+          )}
+        </div>
+        <div className="flex flex-col gap-1 p-4">
+          {brand && <p className="truncate text-[0.7rem] tracking-[0.18em] text-muted-foreground uppercase">{brand}</p>}
+          <h3 className="line-clamp-2 font-heading text-base leading-snug wrap-anywhere">{name}</h3>
+          <p className="text-xs text-muted-foreground">
+            {[variant && variantLabel(variant), draft.concentration].filter(Boolean).join(" · ")}
+          </p>
+          {notes.length > 0 && <p className="line-clamp-1 text-xs text-muted-foreground">{notes.join(", ")}</p>}
+          <div className="pt-2">
+            {variant && Number.isFinite(variant.retail_price) && variant.retail_price >= 0 ? (
+              <Price amount={variant.retail_price} compareAt={variant.compare_at_price} symbol={currency} />
+            ) : (
+              <p className="text-sm text-muted-foreground">Precio por indicar</p>
+            )}
+          </div>
+        </div>
+      </article>
+      <p className="text-xs text-muted-foreground">
+        Vista de la tarjeta. La disponibilidad y la presentación que muestra la tienda dependen de las existencias.
+      </p>
+    </div>
+  );
+}
+
+function ProductFormInner({ initial, brands, categories }: { initial: Draft; brands: Option[]; categories: Option[] }) {
+  const { access, currencySymbol } = usePanel();
+  const queryClient = useQueryClient();
+  const canPrice = can(access, "editar_precios");
+  const editing = Boolean(initial.id);
+  const [draft, setDraft] = useState<Draft>(initial);
+  const [error, setError] = useState<FieldError | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [pending, start] = useTransition();
+  const hasActiveVariant = draft.variants.some((variant) => variant.active);
+  const visibleInStore = draft.active && hasActiveVariant;
+  const saving = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  const successHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (saved) successHeading.current?.focus();
+  }, [saved]);
+
+  useEffect(() => {
+    if (!error || pending) return;
+    const control = error.field && document.getElementById(error.field);
+    if (control instanceof HTMLElement && form.current?.contains(control)) {
+      for (
+        let section = control.closest("details");
+        section;
+        section = section.parentElement?.closest("details") ?? null
+      ) {
+        section.open = true;
+      }
+      control.focus();
+    } else {
+      document.getElementById("p-save-error")?.focus();
+    }
+  }, [error, pending]);
+
+  function set<K extends keyof Draft>(key: K, value: Draft[K]) {
+    if (error?.field === "p-" + key) setError(null);
+    setDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  function setVariant(index: number, patch: Partial<VariantDraft>) {
+    if (
+      error?.field === "p-variants" ||
+      Object.keys(patch).some((key) => error?.field === fieldId(["variants", index, key]))
+    ) {
+      setError(null);
+    }
+    setDraft((current) => ({
+      ...current,
+      variants: current.variants.map((variant, i) => (i === index ? { ...variant, ...patch } : variant)),
+    }));
+  }
+
+  function addVariant(kind: VariantDraft["kind"]) {
+    const row = { ...emptyVariant(kind), rowKey: crypto.randomUUID() };
+    setError(null);
+    setDraft((current) => ({ ...current, variants: [...current.variants, row] }));
+  }
+
+  function inputError(id: string) {
+    return error?.field === id ? { "aria-invalid": true, "aria-describedby": id + "-error" } : {};
+  }
+
+  function fieldMessage(id: string) {
+    return (
+      error?.field === id && (
+        <p id={id + "-error"} role="alert" className="text-xs text-destructive">
+          {error.message}
+        </p>
+      )
+    );
+  }
+
+  function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving.current || uploading || saved) return;
+    const variants = draft.variants.map((variant) => ({
+      id: variant.id,
+      // El SKU debe llegar informado al RPC. Las presentaciones nuevas pueden autogenerarlo.
+      sku: variant.id || variant.sku.trim() ? variant.sku : "L7-" + crypto.randomUUID().toUpperCase(),
+      barcode: variant.barcode,
+      kind: variant.kind,
+      size_ml: variant.size_ml,
+      retail_price: variant.retail_price,
+      compare_at_price: variant.compare_at_price === "" ? null : variant.compare_at_price,
+      active: variant.active,
+    }));
     const payload = {
-      id: draft.id,
-      name: draft.name,
+      ...draft,
       brand_id: draft.brand_id || null,
       category_id: draft.category_id || null,
-      gender: draft.gender,
-      concentration: draft.concentration,
-      description: draft.description,
       notes_top: parseNotes(draft.notes_top),
       notes_heart: parseNotes(draft.notes_heart),
       notes_base: parseNotes(draft.notes_base),
-      image_url: draft.image_url,
-      featured: draft.featured,
-      active: draft.active,
-      variants: draft.variants.map((v) => ({
-        id: v.id,
-        sku: v.sku,
-        barcode: v.barcode,
-        kind: v.kind,
-        size_ml: v.size_ml,
-        retail_price: v.retail_price,
-        compare_at_price: v.compare_at_price === "" ? null : v.compare_at_price,
-        active: v.active,
-      })),
+      variants,
     };
     const parsed = productInputSchema.safeParse(payload);
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      setError(`${issue.path.includes("variants") ? "Presentaciones: " : ""}${issue.message}`);
+    const issue = parsed.success ? undefined : parsed.error.issues[0];
+    if (issue) {
+      setError({ message: issue.message, field: fieldId(issue.path) });
       return;
     }
+    const missingPrice = variants.findIndex((variant) => !variant.retail_price.trim());
+    if (missingPrice >= 0) {
+      setError({ message: "Indica el precio al detalle.", field: fieldId(["variants", missingPrice, "retail_price"]) });
+      return;
+    }
+    const generated = variants.some((variant, i) => variant.sku !== draft.variants[i].sku);
+    if (generated)
+      setDraft((current) => ({
+        ...current,
+        variants: current.variants.map((variant, index) => ({ ...variant, sku: variants[index].sku })),
+      }));
+    saving.current = true;
     setError(null);
     start(async () => {
-      const r = await saveProduct(payload);
-      if (!r.ok) {
-        setError(r.error);
-        toast.error(r.error);
-        return;
+      try {
+        const result = await saveProduct(payload);
+        if (!result.ok) {
+          setError({ message: result.error, field: fieldId(result.path) });
+          return;
+        }
+        void queryClient.invalidateQueries({ queryKey: ["products"] });
+        if (initial.id) void queryClient.invalidateQueries({ queryKey: ["product-edit", initial.id] });
+        setSaved(true);
+        toast.success("Producto guardado");
+      } catch {
+        setError({ message: "No se pudo guardar el producto. Revisa el listado antes de volver a intentarlo." });
+      } finally {
+        saving.current = false;
       }
-      toast.success("Producto guardado");
-      router.push("/inventario/productos");
     });
   }
 
-  const skuBase = draft.name
-    .normalize("NFD")
-    .replace(/[^A-Za-z ]/g, "")
-    .split(" ")
-    .filter(Boolean)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
+  if (saved) {
+    return (
+      <section className="max-w-xl space-y-4 rounded-xl border bg-card p-5 sm:p-7">
+        <CheckCircle2 className="size-7 text-success" aria-hidden />
+        <h2 ref={successHeading} tabIndex={-1} className="text-xl font-semibold">
+          Producto guardado
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {draft.name} quedó {visibleInStore ? "visible en la tienda" : "oculto en la tienda"}.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {editing ? (
+            <Button asChild className="min-h-11">
+              <Link href="/inventario/productos/nuevo">Agregar otro producto</Link>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              className="min-h-11"
+              onClick={() => {
+                setDraft(initial);
+                setSaved(false);
+              }}
+            >
+              Agregar otro producto
+            </Button>
+          )}
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href="/inventario/productos">Volver al listado</Link>
+          </Button>
+        </div>
+      </section>
+    );
+  }
 
+  const brand = brands.find((option) => option.id === draft.brand_id)?.name ?? null;
+  const preview = <CatalogPreview draft={draft} brand={brand} currency={currencySymbol} />;
   return (
-    <form onSubmit={onSubmit} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]" noValidate>
-      <div className="flex flex-col gap-6">
-        <section aria-labelledby="product-basics" className="grid gap-4 rounded-xl border bg-card p-4 sm:p-6">
-          <h2 id="product-basics" className="text-lg font-semibold">
-            Datos básicos
-          </h2>
-          <div className="grid gap-2">
-            <Label htmlFor="p-name">Nombre</Label>
-            <Input
-              id="p-name"
-              className="h-11"
-              value={draft.name}
-              onChange={(e) => set("name", e.target.value)}
-              required
+    <form ref={form} onSubmit={onSubmit} noValidate aria-busy={pending}>
+      <fieldset disabled={pending} className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,18rem)]">
+        <div className="min-w-0 space-y-5">
+          <section aria-labelledby="product-basics" className="grid gap-4 rounded-xl border bg-card p-4 sm:p-6">
+            <h2 id="product-basics" className="text-lg font-semibold">
+              Datos del perfume
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid min-w-0 gap-2">
+                <Label htmlFor="p-name">Nombre (obligatorio)</Label>
+                <Input
+                  id="p-name"
+                  className="h-11"
+                  value={draft.name}
+                  onChange={(event) => set("name", event.target.value)}
+                  required
+                  {...inputError("p-name")}
+                />
+                {fieldMessage("p-name")}
+              </div>
+              <div className="grid min-w-0 gap-2">
+                <Label htmlFor="p-brand_id">Marca</Label>
+                <BrandPicker brands={brands} value={draft.brand_id} onChange={(value) => set("brand_id", value)} />
+                {fieldMessage("p-brand_id")}
+              </div>
+            </div>
+            <ImageUpload
+              label="Foto principal"
+              folder="products"
+              value={draft.image_url}
+              editPhoto
+              quickUpload
+              onBusyChange={setUploading}
+              onChange={(url) => set("image_url", url)}
             />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="p-brand">Marca</Label>
-              <Select value={draft.brand_id || NONE} onValueChange={(v) => set("brand_id", v === NONE ? "" : v)}>
-                <SelectTrigger id="p-brand" className="h-11 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Sin marca</SelectItem>
-                  {brands.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>
-                      {b.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="p-cat">Categoría</Label>
-              <Select value={draft.category_id || NONE} onValueChange={(v) => set("category_id", v === NONE ? "" : v)}>
-                <SelectTrigger id="p-cat" className="h-11 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Sin categoría</SelectItem>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="p-gender">Para</Label>
-              <Select value={draft.gender} onValueChange={(v) => set("gender", v as Draft["gender"])}>
-                <SelectTrigger id="p-gender" className="h-11 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(GENDER_LABELS).map(([k, v]) => (
-                    <SelectItem key={k} value={k}>
-                      {v}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="p-conc">Concentración</Label>
-              <Input
-                id="p-conc"
-                className="h-11"
-                list="concentrations"
-                value={draft.concentration}
-                onChange={(e) => set("concentration", e.target.value)}
-              />
-              <datalist id="concentrations">
-                {["EDT", "EDP", "Parfum", "Extrait", "EDC", "Aceite"].map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
-            </div>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="p-desc">Descripción</Label>
-            <Textarea
-              id="p-desc"
-              rows={3}
-              value={draft.description}
-              onChange={(e) => set("description", e.target.value)}
-            />
-          </div>
-        </section>
+            {fieldMessage("p-image_url")}
+            <details className="rounded-lg border bg-background lg:hidden">
+              <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm font-medium">
+                <Eye className="size-4" aria-hidden /> Vista previa
+              </summary>
+              <div className="p-3 pt-0">{preview}</div>
+            </details>
+          </section>
 
-        <section
-          aria-labelledby="product-variants"
-          className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 sm:p-6"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="product-variants" className="text-lg font-semibold">
+          <section aria-labelledby="p-variants" className="space-y-3 rounded-xl border bg-card p-4 sm:p-6">
+            <h2 id="p-variants" tabIndex={-1} className="text-lg font-semibold">
               Presentaciones y precios
             </h2>
-            {!canPrice && <span className="text-xs text-warning">Sin permiso para cambiar precios</span>}
-          </div>
-          {draft.variants.map((v, i) => (
-            <div key={v.id ?? `new-${i}`} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-6">
-              <div className="grid gap-1 sm:col-span-2">
-                <Label className="text-xs">Tipo</Label>
-                <Select value={v.kind} onValueChange={(k) => setVariant(i, { kind: k as VariantDraft["kind"] })}>
-                  <SelectTrigger className="h-11 w-full" aria-label="Tipo de presentación">
+            {fieldMessage("p-variants")}
+            {editing && !canPrice && (
+              <p className="text-xs text-warning">Sin permiso para cambiar precios de presentaciones existentes</p>
+            )}
+            {draft.variants.map((variant, index) => {
+              const id = (key: keyof VariantDraft) => fieldId(["variants", index, key])!;
+              const skuField = (
+                <div className="grid min-w-0 gap-1">
+                  <Label htmlFor={id("sku")}>
+                    {variant.id ? "SKU (obligatorio)" : "SKU (automático si se deja vacío)"}
+                  </Label>
+                  <Input
+                    id={id("sku")}
+                    className="h-11"
+                    value={variant.sku}
+                    required={Boolean(variant.id)}
+                    onChange={(event) => setVariant(index, { sku: event.target.value })}
+                    {...inputError(id("sku"))}
+                  />
+                  {fieldMessage(id("sku"))}
+                </div>
+              );
+              return (
+                <fieldset
+                  key={variant.id ?? variant.rowKey ?? "first"}
+                  className="min-w-0 space-y-3 rounded-lg border bg-background p-3 sm:p-4"
+                >
+                  <legend className="px-1 text-sm font-semibold">
+                    {index === 0 ? "Primera presentación" : "Presentación " + (index + 1)}
+                  </legend>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid min-w-0 gap-1">
+                      <Label htmlFor={id("kind")}>Tipo</Label>
+                      <Select
+                        value={variant.kind}
+                        onValueChange={(value) => setVariant(index, { kind: value as VariantDraft["kind"] })}
+                      >
+                        <SelectTrigger id={id("kind")} className="h-11 w-full" {...inputError(id("kind"))}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="bottle">Frasco</SelectItem>
+                          <SelectItem value="decant">Decant</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {fieldMessage(id("kind"))}
+                    </div>
+                    <div className="grid min-w-0 gap-1">
+                      <Label htmlFor={id("size_ml")}>Tamaño en ml (obligatorio)</Label>
+                      <Input
+                        id={id("size_ml")}
+                        className="h-11"
+                        list={variant.kind + "-sizes"}
+                        inputMode="decimal"
+                        value={variant.size_ml}
+                        required
+                        onChange={(event) => setVariant(index, { size_ml: event.target.value })}
+                        {...inputError(id("size_ml"))}
+                      />
+                      {fieldMessage(id("size_ml"))}
+                    </div>
+                    <div className="grid min-w-0 gap-1">
+                      <Label htmlFor={id("retail_price")}>Precio al detalle, {currencySymbol} (obligatorio)</Label>
+                      <Input
+                        id={id("retail_price")}
+                        className="h-11"
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        value={variant.retail_price}
+                        required
+                        disabled={!canPrice && Boolean(variant.id)}
+                        onChange={(event) => setVariant(index, { retail_price: event.target.value })}
+                        {...inputError(id("retail_price"))}
+                      />
+                      {fieldMessage(id("retail_price"))}
+                    </div>
+                  </div>
+                  <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    {variant.id && skuField}
+                    <div className="flex items-end gap-2 sm:self-end">
+                      <label className="flex min-h-11 items-center gap-2 text-sm">
+                        <Switch checked={variant.active} onCheckedChange={(active) => setVariant(index, { active })} />{" "}
+                        Activa
+                      </label>
+                      {!variant.id && draft.variants.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-11"
+                          aria-label="Quitar presentación"
+                          onClick={() => {
+                            setError(null);
+                            setDraft((current) => ({
+                              ...current,
+                              variants: current.variants.filter((_, i) => i !== index),
+                            }));
+                          }}
+                        >
+                          <Trash2 aria-hidden />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  <details className="border-t pt-1">
+                    <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">Más datos</summary>
+                    <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                      {!variant.id && skuField}
+                      <div className="grid min-w-0 gap-1">
+                        <Label htmlFor={id("compare_at_price")}>Precio anterior</Label>
+                        <Input
+                          id={id("compare_at_price")}
+                          className="h-11"
+                          inputMode="decimal"
+                          value={variant.compare_at_price}
+                          disabled={!canPrice && Boolean(variant.id)}
+                          onChange={(event) => setVariant(index, { compare_at_price: event.target.value })}
+                          {...inputError(id("compare_at_price"))}
+                        />
+                        {fieldMessage(id("compare_at_price"))}
+                      </div>
+                      <div className="grid min-w-0 gap-1">
+                        <Label htmlFor={id("barcode")}>Código de barras</Label>
+                        <Input
+                          id={id("barcode")}
+                          className="h-11"
+                          inputMode="numeric"
+                          value={variant.barcode}
+                          onChange={(event) => setVariant(index, { barcode: event.target.value })}
+                          {...inputError(id("barcode"))}
+                        />
+                        {fieldMessage(id("barcode"))}
+                      </div>
+                    </div>
+                  </details>
+                </fieldset>
+              );
+            })}
+            <datalist id="bottle-sizes">
+              {[30, 50, 75, 100, 125, 150, 200].map((size) => (
+                <option key={size} value={size} />
+              ))}
+            </datalist>
+            <datalist id="decant-sizes">
+              {[2, 3, 5, 8, 10, 15].map((size) => (
+                <option key={size} value={size} />
+              ))}
+            </datalist>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                disabled={draft.variants.length >= 20}
+                onClick={() => addVariant("bottle")}
+              >
+                <Plus aria-hidden /> Frasco
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                disabled={draft.variants.length >= 20}
+                onClick={() => addVariant("decant")}
+              >
+                <Plus aria-hidden /> Decant
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Los decants descuentan mililitros del frasco madre. Desactiva las presentaciones guardadas para conservar
+              el historial de pedidos.
+            </p>
+          </section>
+
+          <section aria-labelledby="product-classification" className="space-y-3 rounded-xl border bg-card p-4 sm:p-6">
+            <h2 id="product-classification" className="text-lg font-semibold">
+              Clasificación
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid min-w-0 gap-2">
+                <Label htmlFor="p-category_id">Categoría</Label>
+                <Select
+                  value={draft.category_id || NONE}
+                  onValueChange={(value) => set("category_id", value === NONE ? "" : value)}
+                >
+                  <SelectTrigger id="p-category_id" className="h-11 w-full" {...inputError("p-category_id")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="bottle">Frasco</SelectItem>
-                    <SelectItem value="decant">Decant</SelectItem>
+                    <SelectItem value={NONE}>Sin categoría</SelectItem>
+                    {categories.map((category) => (
+                      <SelectItem key={category.id} value={category.id}>
+                        {category.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
+                {fieldMessage("p-category_id")}
               </div>
-              <div className="grid gap-1">
-                <Label className="text-xs">ml</Label>
+              <div className="grid min-w-0 gap-2">
+                <Label htmlFor="p-gender">Público</Label>
+                <Select value={draft.gender} onValueChange={(value) => set("gender", value as Draft["gender"])}>
+                  <SelectTrigger id="p-gender" className="h-11 w-full" {...inputError("p-gender")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(GENDER_LABELS).map(([key, label]) => (
+                      <SelectItem key={key} value={key}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {fieldMessage("p-gender")}
+              </div>
+              <div className="grid min-w-0 gap-2">
+                <Label htmlFor="p-concentration">Concentración</Label>
                 <Input
+                  id="p-concentration"
                   className="h-11"
-                  inputMode="decimal"
-                  value={v.size_ml}
-                  onChange={(e) => setVariant(i, { size_ml: e.target.value })}
-                  aria-label="Mililitros"
+                  list="concentrations"
+                  value={draft.concentration}
+                  onChange={(event) => set("concentration", event.target.value)}
+                  {...inputError("p-concentration")}
                 />
-              </div>
-              <div className="grid gap-1">
-                <Label className="text-xs">Precio</Label>
-                <Input
-                  className="h-11"
-                  inputMode="decimal"
-                  value={v.retail_price}
-                  disabled={!canPrice && Boolean(v.id)}
-                  onChange={(e) => setVariant(i, { retail_price: e.target.value })}
-                  aria-label="Precio al detalle"
-                />
-              </div>
-              <div className="grid gap-1 sm:col-span-2">
-                <Label className="text-xs">Precio anterior (oferta)</Label>
-                <Input
-                  className="h-11"
-                  inputMode="decimal"
-                  placeholder="Opcional"
-                  value={v.compare_at_price}
-                  disabled={!canPrice && Boolean(v.id)}
-                  onChange={(e) => setVariant(i, { compare_at_price: e.target.value })}
-                  aria-label="Precio anterior"
-                />
-              </div>
-              <div className="grid gap-1 sm:col-span-3">
-                <Label className="text-xs">SKU</Label>
-                <Input
-                  className="h-11"
-                  value={v.sku}
-                  onChange={(e) => setVariant(i, { sku: e.target.value })}
-                  aria-label="SKU"
-                />
-              </div>
-              <div className="grid gap-1 sm:col-span-2">
-                <Label className="text-xs">Código de barras</Label>
-                <Input
-                  className="h-11"
-                  inputMode="numeric"
-                  value={v.barcode}
-                  onChange={(e) => setVariant(i, { barcode: e.target.value })}
-                  aria-label="Código de barras"
-                />
-              </div>
-              <div className="flex items-end justify-between gap-2">
-                <label className="flex min-h-11 items-center gap-2 text-xs">
-                  <Switch
-                    checked={v.active}
-                    onCheckedChange={(a) => setVariant(i, { active: a })}
-                    aria-label="Presentación activa"
-                  />
-                  Activa
-                </label>
-                {!v.id && draft.variants.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-11"
-                    aria-label="Quitar presentación"
-                    onClick={() => setDraft((d) => ({ ...d, variants: d.variants.filter((_, j) => j !== i) }))}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                )}
+                <datalist id="concentrations">
+                  {["EDT", "EDP", "Parfum", "Extrait", "EDC", "Aceite"].map((value) => (
+                    <option key={value} value={value} />
+                  ))}
+                </datalist>
+                {fieldMessage("p-concentration")}
               </div>
             </div>
-          ))}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 gap-2"
-              onClick={() =>
-                setDraft((d) => ({
-                  ...d,
-                  variants: [...d.variants, emptyVariant("bottle", `L7-${skuBase}-${d.variants.length + 1}`)],
-                }))
-              }
-            >
-              <Plus className="size-4" /> Frasco
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 gap-2"
-              onClick={() =>
-                setDraft((d) => ({
-                  ...d,
-                  variants: [...d.variants, emptyVariant("decant", `L7-${skuBase}-D${d.variants.length + 1}`)],
-                }))
-              }
-            >
-              <Plus className="size-4" /> Decant
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Las presentaciones no se borran: se desactivan, para conservar el historial de pedidos. Los decants se
-            descuentan mililitros del frasco madre. Consulta los lotes en Existencias.
-          </p>
-        </section>
-        <section aria-labelledby="product-media" className="grid gap-4 rounded-xl border bg-card p-4 sm:p-6">
-          <h2 id="product-media" className="text-lg font-semibold">
-            Fotos y notas
-          </h2>
-          <ImageUpload
-            editPhoto
-            label="Foto principal"
-            folder="products"
-            value={draft.image_url}
-            onChange={(url) => set("image_url", url)}
-          />
-          <div className="grid gap-4 sm:grid-cols-3">
-            {(["notes_top", "notes_heart", "notes_base"] as const).map((k) => (
-              <div key={k} className="grid gap-2">
-                <Label htmlFor={k}>
-                  Notas de {k === "notes_top" ? "salida" : k === "notes_heart" ? "corazón" : "fondo"}
-                </Label>
-                <Input
-                  id={k}
-                  className="h-11"
-                  placeholder="Separadas por coma"
-                  value={draft[k]}
-                  onChange={(e) => set(k, e.target.value)}
-                />
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
+          </section>
 
-      <aside className="flex flex-col gap-4 xl:sticky xl:top-6 xl:self-start">
-        <section aria-labelledby="product-publication" className="flex flex-col gap-4 rounded-xl border bg-card p-4">
-          <h2 id="product-publication" className="text-lg font-semibold">
-            Publicación
-          </h2>
-          <label className="flex min-h-11 items-center justify-between gap-2 text-sm">
-            Visible en la tienda
-            <Switch checked={draft.active} onCheckedChange={(v) => set("active", v)} />
-          </label>
-          <label className="flex min-h-11 items-center justify-between gap-2 text-sm">
-            Destacado en inicio
-            <Switch checked={draft.featured} onCheckedChange={(v) => set("featured", v)} />
-          </label>
-        </section>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <Button type="submit" size="lg" className="min-h-12" disabled={pending}>
-          {pending && <Loader2 className="size-4 animate-spin" />}{" "}
-          {pending ? "Guardando producto…" : "Guardar producto"}
-        </Button>
-        <Button type="button" variant="ghost" className="min-h-11" onClick={() => router.back()}>
-          Cancelar
-        </Button>
-      </aside>
+          <div className="divide-y rounded-xl border bg-card px-4 sm:px-6">
+            <details>
+              <summary className="cursor-pointer py-4 text-sm font-semibold">Descripción</summary>
+              <div className="grid gap-2 pb-4">
+                <Label htmlFor="p-description">Descripción del perfume</Label>
+                <Textarea
+                  id="p-description"
+                  rows={3}
+                  value={draft.description}
+                  onChange={(event) => set("description", event.target.value)}
+                  {...inputError("p-description")}
+                />
+                {fieldMessage("p-description")}
+              </div>
+            </details>
+            <details>
+              <summary className="cursor-pointer py-4 text-sm font-semibold">Notas olfativas</summary>
+              <div className="grid gap-3 pb-4 sm:grid-cols-3">
+                {(
+                  [
+                    ["notes_top", "Salida"],
+                    ["notes_heart", "Corazón"],
+                    ["notes_base", "Fondo"],
+                  ] as const
+                ).map(([key, label]) => {
+                  const id = "p-" + key;
+                  return (
+                    <div key={key} className="grid min-w-0 gap-2">
+                      <Label htmlFor={id}>{label}</Label>
+                      <Input
+                        id={id}
+                        className="h-11"
+                        placeholder="Separadas por coma"
+                        value={draft[key]}
+                        onChange={(event) => set(key, event.target.value)}
+                        {...inputError(id)}
+                      />
+                      {fieldMessage(id)}
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
+          </div>
+
+          <section aria-labelledby="product-publication" className="space-y-3 rounded-xl border bg-card p-4 sm:p-6">
+            <h2 id="product-publication" className="text-lg font-semibold">
+              Publicación
+            </h2>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 text-sm">
+                Visible en la tienda <Switch checked={draft.active} onCheckedChange={(value) => set("active", value)} />
+              </label>
+              <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 text-sm">
+                Destacado en inicio{" "}
+                <Switch checked={draft.featured} onCheckedChange={(value) => set("featured", value)} />
+              </label>
+            </div>
+            {error && !error.field && (
+              <p id="p-save-error" role="alert" tabIndex={-1} className="text-sm text-destructive">
+                {error.message}
+              </p>
+            )}
+            {draft.active && !hasActiveVariant && (
+              <p className="text-sm text-muted-foreground">
+                Activa una presentación para que el producto aparezca en la tienda.
+              </p>
+            )}
+            {error?.field && <p className="text-sm text-destructive">Revisa el campo señalado antes de guardar.</p>}
+            <div className="flex flex-wrap gap-2 pt-2">
+              <Button type="submit" size="lg" className="min-h-12" disabled={pending || uploading}>
+                {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                {pending ? "Guardando producto…" : visibleInStore ? "Guardar y publicar" : "Guardar oculto"}
+              </Button>
+              <Button asChild variant="ghost" className="min-h-12">
+                <Link href="/inventario/productos">Volver al listado</Link>
+              </Button>
+            </div>
+          </section>
+        </div>
+
+        <aside className="hidden min-w-0 space-y-3 self-start lg:sticky lg:top-6 lg:block" aria-label="Vista previa">
+          <h2 className="text-lg font-semibold">Vista previa</h2>
+          {preview}
+        </aside>
+      </fieldset>
     </form>
   );
 }

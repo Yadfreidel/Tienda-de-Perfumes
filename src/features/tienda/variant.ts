@@ -8,7 +8,7 @@ export function variantLabel(v: Pick<CatalogVariant, "kind" | "size_ml">): strin
 }
 
 /** Variante que se agrega desde la tarjeta: el frasco más grande con existencia. */
-export function defaultVariant(p: CatalogProduct): CatalogVariant | undefined {
+export function defaultVariant(p: Pick<CatalogProduct, "variants">): CatalogVariant | undefined {
   const available = p.variants.filter((v) => v.in_stock);
   const pool = available.length ? available : p.variants;
   const bottles = pool.filter((v) => v.kind === "bottle");
