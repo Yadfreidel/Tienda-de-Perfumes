@@ -61,6 +61,94 @@
   );
 }
 
+.glint {
+  --rim-interval: 6s;
+  --rim-glow: color-mix(in oklab, var(--warning) 80%, var(--foreground));
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  filter: drop-shadow(0 0 4px color-mix(in oklab, var(--rim-glow) 62%, transparent));
+}
+
+.rim {
+  position: absolute;
+  inset: 0;
+  /* Cinta estrecha sobre el canto izquierdo en las coordenadas de la foto. */
+  clip-path: polygon(
+    45.25% 6.72%,
+    45.6% 6.72%,
+    44.72% 8.38%,
+    44.72% 19.25%,
+    45.02% 19.94%,
+    49.24% 20.4%,
+    49.24% 26.98%,
+    41% 27.8%,
+    39.58% 28.46%,
+    39.08% 29.54%,
+    39.08% 87.38%,
+    39.55% 88.19%,
+    40.15% 88.87%,
+    39.65% 89.32%,
+    38.58% 88.42%,
+    38.3% 87.65%,
+    38.3% 29.88%,
+    38.5% 29.04%,
+    38.95% 28.35%,
+    39.65% 27.8%,
+    40.6% 27.52%,
+    45.7% 27.1%,
+    48.8% 26.9%,
+    48.8% 20.58%,
+    44.84% 20.56%,
+    44.12% 20.15%,
+    43.99% 19.65%,
+    44.05% 8.1%,
+    44.85% 6.95%
+  );
+}
+
+.rim::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 32%,
+    var(--rim-glow) 46%,
+    color-mix(in oklab, var(--rim-glow) 40%, var(--foreground)) 50%,
+    transparent 63%
+  );
+  opacity: 0.42;
+  transform: translateY(-15%);
+  content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rim::before {
+    animation: rim-sweep var(--rim-interval) linear 120ms infinite both;
+  }
+
+  .glint[data-home-rim-paused] .rim::before {
+    animation-play-state: paused;
+  }
+}
+
+/* El recorrido ocupa 1,4 s de los 6 s. El reinicio ocurre con opacidad cero. */
+@keyframes rim-sweep {
+  0% {
+    opacity: 0;
+    transform: translateY(-58%);
+  }
+  4.2%,
+  15.6333% {
+    opacity: 0.92;
+  }
+  23.3333%,
+  100% {
+    opacity: 0;
+    transform: translateY(56%);
+  }
+}
+
 .haze {
   position: absolute;
   z-index: 1;
@@ -154,4 +242,11 @@
   object-fit: contain;
   object-position: center bottom;
   mask-image: radial-gradient(ellipse 49% 60% at 50% 57%, #000 65%, transparent 100%);
+}
+
+@media (max-width: 767px) {
+  .defaultFrame {
+    width: min(116%, 31rem);
+    translate: -4.5% 0;
+  }
 }

@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { ProductGrid } from "@/components/product/product-grid";
 import { Button } from "@/components/ui/button";
 import { getBestSellers, getCategories, getFeaturedProducts, getStoreSettings, getTheme } from "@/features/tienda/data";
+import { HomeMotion } from "@/features/tienda/home-motion";
 import scene from "@/features/tienda/hero-scene.module.css";
 import styles from "@/features/tienda/storefront.module.css";
 
@@ -26,16 +27,18 @@ export default async function HomePage() {
   ];
 
   return (
-    <div className={styles.storefront}>
+    <HomeMotion className={styles.storefront}>
       <section className={styles.hero}>
         <div className={styles.heroInner}>
-          <div className={styles.heroCopy}>
-            <p className={styles.slogan}>{settings.hero_title ?? settings.slogan ?? "The Art of Presence."}</p>
-            <h1>
-              Tu esencia
-              <br /> deja huella.
-            </h1>
-            <p className={styles.heroSubtitle}>{settings.hero_subtitle ?? "Perfumes y decants para cada ocasión."}</p>
+          <div className={styles.heroContent}>
+            <div className={styles.heroCopy}>
+              <p className={styles.slogan}>{settings.hero_title ?? settings.slogan ?? "The Art of Presence."}</p>
+              <h1>
+                Tu esencia
+                <br /> deja huella.
+              </h1>
+              <p className={styles.heroSubtitle}>{settings.hero_subtitle ?? "Perfumes y decants para cada ocasión."}</p>
+            </div>
             <div className={styles.heroActions}>
               <Button asChild size="lg" className={styles.silver}>
                 <Link href="/catalogo">Explorar catálogo</Link>
@@ -46,7 +49,7 @@ export default async function HomePage() {
             </div>
           </div>
           <div className={styles.heroArt} aria-hidden="true">
-            <div className={scene.frame}>
+            <div className={theme.hero_image_url ? scene.frame : `${scene.frame} ${scene.defaultFrame}`}>
               {theme.hero_image_url ? (
                 // Portada subida desde Admin → Marca y colores.
                 <Image
@@ -66,6 +69,9 @@ export default async function HomePage() {
                     <span className={scene.floor} />
                   </div>
                   <div className={scene.bottle} />
+                  <div className={scene.glint} data-home-rim>
+                    <span className={scene.rim} />
+                  </div>
                 </>
               )}
             </div>
@@ -73,6 +79,7 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <div className={styles.catalogDivider} data-home-divider aria-hidden="true" />
       <nav aria-label="Categorías" className={styles.shortcuts}>
         <h2 className={styles.sectionTitle}>Explora el catálogo</h2>
         <ul className={styles.shortcutList}>
@@ -92,7 +99,7 @@ export default async function HomePage() {
       </nav>
 
       {featured.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 pt-5 sm:pt-7" aria-labelledby="destacados">
+        <section className="mx-auto max-w-7xl px-4 pt-5 sm:pt-7" aria-labelledby="destacados" data-home-featured>
           <div className="mb-6 flex items-end justify-between gap-4">
             <h2 id="destacados" className="font-heading text-2xl tracking-wider sm:text-3xl">
               Destacados
@@ -130,6 +137,6 @@ export default async function HomePage() {
           Muy pronto verás aquí nuestras fragancias.
         </p>
       )}
-    </div>
+    </HomeMotion>
   );
 }

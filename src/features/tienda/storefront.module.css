@@ -57,32 +57,40 @@
 .hero {
   isolation: isolate;
   overflow: hidden;
-  border-bottom: 1px solid var(--l7-line-strong);
   background: var(--background);
 }
 
 .heroInner {
   display: grid;
+  grid-template:
+    "copy"
+    "art"
+    "actions" / minmax(0, 1fr);
   max-width: 80rem;
   margin-inline: auto;
 }
 
+.heroContent {
+  display: contents;
+}
+
 .heroCopy {
+  grid-area: copy;
   position: relative;
   z-index: 1;
-  padding: 2rem 1rem 0;
+  padding: 1.4rem 1rem 0;
   text-align: center;
 }
 
 .slogan {
   color: color-mix(in oklab, var(--foreground) 88%, var(--primary));
-  font: italic 600 clamp(1.35rem, 3vw, 2rem)/1.1 var(--font-heading);
+  font: italic 600 clamp(1rem, 2.2vw, 1.75rem)/1.1 var(--font-heading);
 }
 
 .heroCopy h1 {
   margin-block: 0.45rem 0.8rem;
   color: var(--foreground);
-  font-size: clamp(3rem, 7vw, 6.5rem);
+  font-size: clamp(2.7rem, 7vw, 6.5rem);
   font-weight: 600;
   line-height: 0.86;
   letter-spacing: -0.045em;
@@ -96,7 +104,6 @@
   font-size: clamp(0.95rem, 2vw, 1.2rem);
 }
 
-.heroActions,
 .shortcutList {
   display: flex;
   flex-wrap: wrap;
@@ -105,20 +112,79 @@
 }
 
 .heroActions {
-  margin-top: 1.15rem;
-}
-
-.heroActions > a:first-child {
-  min-height: 3rem;
-  padding-inline: 1.4rem;
-  font-size: 1rem;
+  grid-area: actions;
+  display: grid;
+  position: relative;
+  z-index: 1;
+  gap: 0.6rem;
+  width: min(calc(100% - 2rem), 25rem);
+  margin: -0.35rem auto 1.1rem;
 }
 
 .heroArt {
+  grid-area: art;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   justify-items: center;
   min-width: 0;
+}
+
+.catalogDivider {
+  --divider-amber: color-mix(in oklab, var(--warning) 78%, var(--foreground));
+  position: relative;
+  overflow-x: clip;
+  height: 1px;
+  background: linear-gradient(90deg, var(--l7-line), var(--primary), var(--l7-line));
+}
+
+.catalogDivider::after {
+  position: absolute;
+  inset: -5px 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 7% 55% at center, var(--divider-amber), transparent);
+  opacity: 0.6;
+  content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .catalogDivider::after {
+    opacity: 0;
+  }
+
+  .catalogDivider[data-home-revealed]::after {
+    animation: divider-sweep 800ms ease-out both;
+  }
+
+  .storefront [data-home-featured] :global([data-testid="product-card"])[data-home-revealed] {
+    animation: featured-arrival 360ms ease-out both;
+  }
+}
+
+@keyframes divider-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-53%);
+  }
+  18%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(53%);
+  }
+}
+
+@keyframes featured-arrival {
+  from {
+    opacity: 0.72;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .shortcuts,
@@ -189,8 +255,11 @@
   border-color: var(--primary);
   background: var(--accent);
 }
-.storefront .heroActions .silver {
+.storefront .heroActions :is(.silver, .pill) {
+  min-height: 3rem;
+  padding-inline: 1.25rem;
   border-radius: var(--button-radius);
+  font-size: 1rem;
 }
 
 .toolbar {
@@ -270,23 +339,42 @@
 
 @media (min-width: 768px) {
   .heroInner {
-    grid-template-columns: 1fr 1fr;
+    grid-template: "copy art" / minmax(0, 1fr) minmax(0, 1fr);
     min-height: 29rem;
   }
-  .heroCopy {
+
+  .heroContent {
+    display: block;
+    grid-area: copy;
     align-self: center;
-    padding: 3rem 0 3rem clamp(2rem, 6vw, 6rem);
+    padding: 2rem 0 2rem clamp(1.5rem, 3.2vw, 3.5rem);
+  }
+
+  .heroCopy {
+    padding: 0;
     text-align: left;
+  }
+
+  .heroCopy h1 {
+    font-size: clamp(2.7rem, 5.8vw, 5.4rem);
   }
   .heroSubtitle {
     margin-inline: 0;
   }
   .heroActions {
-    justify-content: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    width: auto;
+    margin: 1.3rem 0 0;
   }
 }
 
 @media (min-width: 1024px) {
+  .heroActions > a {
+    flex: 1 1 12rem;
+    max-width: 16rem;
+  }
+
   .headerNav {
     display: flex;
     flex-wrap: nowrap;
@@ -319,24 +407,19 @@
 }
 
 @media (max-width: 767px) {
-  .heroCopy {
-    padding-top: 1.5rem;
-  }
   .sectionTitle::before,
   .sectionTitle::after {
-    flex-basis: 3rem;
+    display: none;
   }
   .shortcutList {
     flex-wrap: nowrap;
     justify-content: flex-start;
     overflow-x: auto;
+    overscroll-behavior-inline: contain;
     padding: 3px;
     scrollbar-width: thin;
   }
   .shortcutList > li {
     flex: none;
-  }
-  .heroActions > a:first-child {
-    flex-basis: min(100%, 16rem);
   }
 }
