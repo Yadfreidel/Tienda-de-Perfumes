@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Bell } from "lucide-react";
+import { AlertTriangle, Bell, Boxes } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { usePanel } from "@/features/panel/panel-providers";
 import { can } from "@/lib/permissions/access";
 import { getBrowserSupabase } from "@/lib/supabase/client";
@@ -12,51 +14,82 @@ export function InventoryAlerts() {
   const { access } = usePanel();
   const canStock = can(access, "gestionar_inventario") || can(access, "usar_pos");
   const canWait = can(access, "gestionar_inventario") || can(access, "gestionar_pedidos");
-  const { data } = useQuery({
-    queryKey: ["inventory-alerts"],
-    enabled: canStock || canWait,
+  const stock = useQuery({
+    queryKey: ["inventory-alerts", "low-stock"],
+    enabled: canStock,
     queryFn: async () => {
-      const supabase = getBrowserSupabase();
-      const [low, wait] = await Promise.all([
-        canStock
-          ? supabase
-              .from("inventory_levels")
-              .select("variant_id", { count: "exact", head: true })
-              .eq("active", true)
-              .eq("low_stock", true)
-          : null,
-        canWait ? supabase.from("waitlist").select("id", { count: "exact", head: true }).is("notified_at", null) : null,
-      ]);
-      return { low: low?.count ?? 0, wait: wait?.count ?? 0 };
+      const { count, error } = await getBrowserSupabase()
+        .from("inventory_levels")
+        .select("variant_id", { count: "exact", head: true })
+        .eq("active", true)
+        .eq("low_stock", true);
+      if (error) throw error;
+      return count ?? 0;
     },
   });
-  if (!data || (data.low === 0 && data.wait === 0)) return null;
+  const waitlist = useQuery({
+    queryKey: ["inventory-alerts", "waitlist"],
+    enabled: canWait,
+    queryFn: async () => {
+      const { count, error } = await getBrowserSupabase()
+        .from("waitlist")
+        .select("id", { count: "exact", head: true })
+        .is("notified_at", null);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
 
+  const low = stock.data ?? 0;
+  const waiting = waitlist.data ?? 0;
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {data.low > 0 && (
-        <Link
-          href="/inventario/existencias"
-          className="flex min-h-16 items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 hover:bg-destructive/15"
-        >
-          <AlertTriangle className="size-5 text-destructive" aria-hidden />
-          <span>
-            <strong>{data.low}</strong> {data.low === 1 ? "frasco está" : "frascos están"} en o bajo el stock mínimo
-            <span className="block text-sm underline underline-offset-4">Ver existencias</span>
-          </span>
-        </Link>
+    <>
+      {canStock && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background p-3">
+          <div className="flex min-w-0 items-center gap-3">
+            {low > 0 ? (
+              <AlertTriangle className="size-5 shrink-0 text-warning" aria-hidden />
+            ) : (
+              <Boxes className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            )}
+            <div>
+              <p className="text-sm font-medium">Stock mínimo</p>
+              {stock.isLoading ? (
+                <Skeleton className="mt-1 h-5 w-24" role="status" aria-label="Cargando alerta de existencias" />
+              ) : stock.isError && stock.data === undefined ? (
+                <p role="alert" className="text-sm text-muted-foreground">
+                  No se pudo consultar el stock mínimo.
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  <strong className="text-foreground tabular-nums">{low}</strong> {low === 1 ? "frasco" : "frascos"} en
+                  o bajo el mínimo
+                </p>
+              )}
+            </div>
+          </div>
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href="/inventario/existencias">Ver existencias</Link>
+          </Button>
+        </div>
       )}
-      {data.wait > 0 && (
-        <Link
-          href="/inventario/lista-espera"
-          className="flex min-h-16 items-center gap-3 rounded-xl border bg-card p-4 hover:bg-accent"
-        >
-          <Bell className="size-5" aria-hidden />
-          <span>
-            <strong>{data.wait}</strong> {data.wait === 1 ? "cliente espera" : "clientes esperan"} un producto agotado
-          </span>
-        </Link>
+      {waiting > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background p-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Bell className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            <div>
+              <p className="text-sm font-medium">Lista de espera</p>
+              <p className="text-sm text-muted-foreground">
+                <strong className="text-foreground tabular-nums">{waiting}</strong>{" "}
+                {waiting === 1 ? "cliente espera" : "clientes esperan"} un producto agotado
+              </p>
+            </div>
+          </div>
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href="/inventario/lista-espera">Ver lista de espera</Link>
+          </Button>
+        </div>
       )}
-    </div>
+    </>
   );
 }

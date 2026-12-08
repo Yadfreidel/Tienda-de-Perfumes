@@ -15,3 +15,12 @@ describe("estilos del panel", () => {
     expect(css).not.toMatch(/color-scheme/);
   });
 });
+
+describe("componentes del panel", () => {
+  it("no fijan colores de un tema concreto", () => {
+    for (const file of ["dashboard.tsx", "panel-nav.tsx"]) {
+      const src = readFileSync(join(__dirname, file), "utf8");
+      expect(src, file).not.toMatch(/PRESETS|#[0-9a-f]{6}\b/i);
+    }
+  });
+});

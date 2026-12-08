@@ -24,7 +24,7 @@ async function PanelShell({ children }: { children: React.ReactNode }) {
           businessName={settings.business_name}
           email={access.email}
         />
-        <main className="pb-safe-nav min-w-0 flex-1">
+        <main className="min-w-0 flex-1 pb-[env(safe-area-inset-bottom)]">
           <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8">{children}</div>
         </main>
       </div>

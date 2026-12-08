@@ -31,115 +31,112 @@ export type PanelNavItem = {
   permissions?: PermissionCode[];
   /** Basta con uno de estos permisos. */
   anyPermission?: PermissionCode[];
-  /** Mostrar en el menú inferior del celular. */
-  mobile?: boolean;
   /** Encabezado de grupo en el menú lateral. */
-  group?: string;
+  group?: (typeof PANEL_NAV_GROUPS)[number];
 };
 
+export const PANEL_NAV_GROUPS = ["Ventas", "Inventario", "Clientes", "Configuración"] as const;
+
 export const PANEL_NAV: PanelNavItem[] = [
-  { href: "/panel", label: "Inicio", icon: "home", mobile: true },
+  { href: "/panel", label: "Inicio", icon: "home" },
   {
     href: "/pedidos",
     label: "Pedidos",
     icon: "orders",
     permissions: ["gestionar_pedidos"],
-    mobile: true,
-    group: "Pedidos y ventas",
+    group: "Ventas",
   },
   {
     href: "/pos",
     label: "Punto de venta",
     icon: "pos",
     permissions: ["usar_pos"],
-    mobile: true,
-    group: "Pedidos y ventas",
+    group: "Ventas",
   },
-  { href: "/pos/caja", label: "Caja", icon: "cash", permissions: ["usar_pos"], group: "Pedidos y ventas" },
+  { href: "/pos/caja", label: "Caja", icon: "cash", permissions: ["usar_pos"], group: "Ventas" },
   {
     href: "/pos/facturas",
     label: "Facturas",
     icon: "invoices",
     anyPermission: ["usar_pos", "ver_reportes"],
-    group: "Pedidos y ventas",
+    group: "Ventas",
   },
   {
     href: "/clientes",
     label: "Clientes",
     icon: "customers",
     anyPermission: ["gestionar_clientes", "usar_pos"],
-    group: "Clientes y mayoreo",
+    group: "Clientes",
   },
   {
     href: "/clientes/solicitudes",
     label: "Solicitudes mayoristas",
     icon: "applications",
     permissions: ["gestionar_clientes"],
-    group: "Clientes y mayoreo",
+    group: "Clientes",
   },
   {
     href: "/clientes/cuentas-por-cobrar",
     label: "Cuentas por cobrar",
     icon: "receivables",
     permissions: ["gestionar_clientes"],
-    group: "Clientes y mayoreo",
+    group: "Clientes",
   },
   {
     href: "/inventario/existencias",
     label: "Existencias",
     icon: "stock",
     anyPermission: ["gestionar_inventario", "usar_pos"],
-    mobile: true,
-    group: "Productos e inventario",
+    group: "Inventario",
   },
   {
     href: "/inventario/productos",
     label: "Productos",
     icon: "products",
     permissions: ["gestionar_productos"],
-    group: "Productos e inventario",
+    group: "Inventario",
   },
   {
     href: "/inventario/compras",
     label: "Compras y contenedores",
     icon: "purchases",
     permissions: ["gestionar_inventario", "ver_costos"],
-    group: "Productos e inventario",
+    group: "Inventario",
   },
   {
     href: "/inventario/suplidores",
     label: "Suplidores",
     icon: "suppliers",
     permissions: ["gestionar_inventario"],
-    group: "Productos e inventario",
+    group: "Inventario",
   },
   {
     href: "/inventario/costos",
     label: "Historial de costos",
     icon: "costs",
     permissions: ["ver_costos"],
-    group: "Productos e inventario",
+    group: "Inventario",
   },
   {
     href: "/inventario/importar",
     label: "Importar inventario",
     icon: "import",
     permissions: ["gestionar_inventario", "gestionar_productos", "ver_costos"],
-    group: "Productos e inventario",
+    group: "Inventario",
   },
   {
     href: "/inventario/lista-espera",
     label: "Lista de espera",
     icon: "waitlist",
     anyPermission: ["gestionar_inventario", "gestionar_pedidos"],
-    group: "Productos e inventario",
+    group: "Inventario",
   },
   {
     href: "/inventario/catalogo",
     label: "Marcas y categorías",
     icon: "catalog",
     permissions: ["gestionar_productos"],
-    group: "Productos e inventario",
+    group: "Inventario",
   },
   {
     href: "/admin/tienda",
