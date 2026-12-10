@@ -75,7 +75,9 @@ async function ProductDetails({ params }: PageProps<"/producto/[slug]">) {
             </div>
           </div>
 
-          <VariantPicker product={product} currencySymbol={settings.currency_symbol} />
+          <Suspense fallback={<Skeleton className="h-44 rounded-2xl" />}>
+            <VariantPicker product={product} currencySymbol={settings.currency_symbol} />
+          </Suspense>
 
           {product.description && <p className="leading-relaxed text-muted-foreground">{product.description}</p>}
 

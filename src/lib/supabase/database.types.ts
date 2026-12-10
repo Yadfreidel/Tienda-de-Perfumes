@@ -15,6 +15,82 @@ export type Database = {
   }
   public: {
     Tables: {
+      announcement_views: {
+        Row: {
+          user_id: string
+          announcement_id: string
+        }
+        Insert: {
+          user_id?: string
+          announcement_id: string
+        }
+        Update: {
+          user_id?: string
+          announcement_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcement_views_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "announcements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      announcements: {
+        Row: {
+          id: string
+          variant_id: string | null
+          offer_linked: boolean
+          title: string
+          body: string
+          image_url: string | null
+          button_label: string
+          destination: string | null
+          starts_at: string | null
+          ends_at: string | null
+          status: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          variant_id?: string | null
+          offer_linked?: boolean
+          title: string
+          body?: string
+          image_url?: string | null
+          button_label?: string
+          destination?: string | null
+          starts_at?: string | null
+          ends_at?: string | null
+          status?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          variant_id?: string | null
+          offer_linked?: boolean
+          title?: string
+          body?: string
+          image_url?: string | null
+          button_label?: string
+          destination?: string | null
+          starts_at?: string | null
+          ends_at?: string | null
+          status?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcements_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           id: number
@@ -2452,6 +2528,8 @@ export type Database = {
       }
     }
     Functions: {
+      next_announcement: { Args: { p_seen: string[] }; Returns: Json }
+      save_product_with_announcement: { Args: { p_product: Json; p_request: string; p_sku: string }; Returns: string }
       azul_payment_status: { Args: { p_id: string }; Returns: Json }
       resolve_azul_payment: {
         Args: { p_id: string; p_reference: string; p_amount: number; p_status: string; p_rrn?: string }

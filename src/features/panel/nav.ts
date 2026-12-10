@@ -11,6 +11,7 @@ export type PanelNavIcon =
   | "applications"
   | "receivables"
   | "products"
+  | "announcements"
   | "catalog"
   | "stock"
   | "purchases"
@@ -93,6 +94,13 @@ export const PANEL_NAV: PanelNavItem[] = [
     href: "/inventario/productos",
     label: "Productos",
     icon: "products",
+    permissions: ["gestionar_productos"],
+    group: "Inventario",
+  },
+  {
+    href: "/anuncios",
+    label: "Anuncios",
+    icon: "announcements",
     permissions: ["gestionar_productos"],
     group: "Inventario",
   },

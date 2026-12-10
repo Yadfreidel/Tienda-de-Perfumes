@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { StoreAnnouncement } from "@/features/anuncios/store-announcement";
 import { CartSheet } from "@/features/carrito/cart-sheet";
 import { StatusBanner } from "@/features/horario/status-banner";
 import { StoreStatusProvider } from "@/features/horario/status-provider";
@@ -48,7 +49,7 @@ export default async function StoreLayout({ children }: LayoutProps<"/">) {
           links={links}
         />
       </Suspense>
-      <main id="contenido" className="pb-safe-nav min-h-[60dvh]">
+      <main id="contenido" tabIndex={-1} className="pb-safe-nav min-h-[60dvh]">
         {children}
       </main>
       <div className="pb-safe-nav">
@@ -60,6 +61,9 @@ export default async function StoreLayout({ children }: LayoutProps<"/">) {
       <WhatsAppFab number={settings.whatsapp_number} businessName={settings.business_name} />
       <Suspense>
         <CartSheet currencySymbol={settings.currency_symbol} />
+      </Suspense>
+      <Suspense>
+        <StoreAnnouncement currency={settings.currency_symbol} />
       </Suspense>
     </StoreStatusProvider>
   );

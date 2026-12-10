@@ -5,7 +5,7 @@
  * la base (RLS + triggers) decide si tiene permiso. Al terminar invalidan la
  * caché pública del catálogo.
  */
-import { updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
 import { TAGS } from "@/features/tienda/cache-tags";
@@ -42,7 +42,7 @@ function slugify(text: string): string {
 
 type SaveProductResult = { ok: true; data: { id: string } } | { ok: false; error: string; path?: (string | number)[] };
 
-export async function saveProduct(input: ProductInput, requestId: string): Promise<SaveProductResult> {
+export async function saveProduct(input: ProductInput, requestId: string, announcementSku?: string): Promise<SaveProductResult> {
   if (!z.uuid().safeParse(requestId).success) return { ok: false, error: "Identificador de guardado inválido." };
   const parsed = productInputSchema.safeParse(input);
   if (!parsed.success) {
@@ -54,11 +54,14 @@ export async function saveProduct(input: ProductInput, requestId: string): Promi
     };
   }
   const supabase = await getServerSupabase();
-  const { data, error } = await supabase.rpc("save_product_with_inventory", {
-    p_product: parsed.data,
-    p_request: requestId,
-  });
+  const args = { p_product: parsed.data, p_request: requestId };
+  const { data, error } = announcementSku === undefined
+    ? await supabase.rpc("save_product_with_inventory", args)
+    : await supabase.rpc("save_product_with_announcement", { ...args, p_sku: announcementSku });
   if (error || !data) {
+    if (error?.message === "invalid_announcement_offer") {
+      return { ok: false, error: "Para publicar el anuncio, selecciona una presentación visible con precio de oferta." };
+    }
     let path: (string | number)[] | undefined;
     if (error?.message === "product_request_changed") {
       return {
@@ -113,6 +116,7 @@ export async function saveProduct(input: ProductInput, requestId: string): Promi
     return { ok: false, error: dbError(error), path };
   }
   updateTag(TAGS.catalog);
+  if (announcementSku !== undefined) revalidatePath("/anuncios");
   return { ok: true, data: { id: data } };
 }
 

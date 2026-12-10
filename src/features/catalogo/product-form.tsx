@@ -64,6 +64,10 @@ type Draft = {
   variants: VariantDraft[];
 };
 
+function variantKey(variant: VariantDraft) {
+  return variant.id ?? variant.rowKey ?? "first";
+}
+
 const NONE = "__none";
 
 const emptyVariant = (kind: "bottle" | "decant" = "bottle"): VariantDraft => ({
@@ -365,7 +369,14 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
   const [error, setError] = useState<FieldError | null>(null);
   const [saved, setSaved] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [publishAnnouncement, setPublishAnnouncement] = useState(false);
+  const [announcementVariant, setAnnouncementVariant] = useState("");
   const [pending, start] = useTransition();
+  const offerVariants = draft.variants.filter((variant) =>
+    variant.active && variant.retail_price.trim() && variant.compare_at_price.trim()
+    && Number(variant.compare_at_price) > Number(variant.retail_price)
+  );
+  const selectedOffer = offerVariants.find((variant) => variantKey(variant) === announcementVariant) ?? offerVariants[0];
   const hasActiveVariant = draft.variants.some((variant) => variant.active);
   const visibleInStore = draft.active && hasActiveVariant;
   const saving = useRef(false);
@@ -435,6 +446,10 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
   function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (saving.current || uploading || saved) return;
+    if (publishAnnouncement && (!draft.active || !selectedOffer)) {
+      setError({ message: "Para publicar el anuncio, activa el producto y agrega una presentación en oferta." });
+      return;
+    }
     const variants = draft.variants.map((variant) => ({
       id: variant.id,
       // El SKU debe llegar informado al RPC. Las presentaciones nuevas pueden autogenerarlo.
@@ -481,7 +496,10 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
     setError(null);
     start(async () => {
       try {
-        const result = await saveProduct(payload, (requestId.current ??= crypto.randomUUID()));
+        const sku = publishAnnouncement
+          ? variants[draft.variants.indexOf(selectedOffer)].sku.trim()
+          : undefined;
+        const result = await saveProduct(payload, (requestId.current ??= crypto.randomUUID()), sku);
         if (!result.ok) {
           setError({ message: result.error, field: fieldId(result.path) });
           return;
@@ -491,7 +509,7 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
         void queryClient.invalidateQueries({ queryKey: ["inventory-alerts"] });
         if (initial.id) void queryClient.invalidateQueries({ queryKey: ["product-edit", initial.id] });
         setSaved(true);
-        toast.success("Producto guardado");
+        toast.success(publishAnnouncement ? "Producto y anuncio guardados" : "Producto guardado");
       } catch {
         setError({
           message:
@@ -615,7 +633,7 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
               );
               return (
                 <fieldset
-                  key={variant.id ?? variant.rowKey ?? "first"}
+                  key={variantKey(variant)}
                   className="min-w-0 space-y-3 rounded-lg border bg-background p-3 sm:p-4"
                 >
                   <legend className="px-1 text-sm font-semibold">
@@ -918,7 +936,27 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
                 Destacado en inicio{" "}
                 <Switch checked={draft.featured} onCheckedChange={(value) => set("featured", value)} />
               </label>
+              <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 text-sm">
+                Publicar como anuncio
+                <Switch checked={publishAnnouncement} onCheckedChange={setPublishAnnouncement} />
+              </label>
             </div>
+            {publishAnnouncement && (
+              offerVariants.length > 0 ? (
+                <label className="grid gap-1 text-sm">
+                  Presentación anunciada
+                  <select className="min-h-10 rounded-md border bg-background px-3"
+                    value={selectedOffer ? variantKey(selectedOffer) : ""} onChange={(event) => setAnnouncementVariant(event.target.value)}>
+                    {offerVariants.map((variant) => (
+                      <option key={variantKey(variant)} value={variantKey(variant)}>
+                        {variant.kind === "bottle" ? "Frasco" : "Decant"} {variant.size_ml} ml
+                        {variant.sku ? ` · ${variant.sku}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : <p className="text-sm text-muted-foreground">Agrega un precio anterior mayor al precio actual.</p>
+            )}
             {error && !error.field && (
               <p id="p-save-error" role="alert" tabIndex={-1} className="text-sm text-destructive">
                 {error.message}

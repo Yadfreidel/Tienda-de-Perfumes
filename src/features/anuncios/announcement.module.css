@@ -1,0 +1,95 @@
+.frame {
+  container-type: inline-size;
+  color: #f4f2ef;
+  background: linear-gradient(150deg, #1a1714, #080808 65%);
+}
+
+.card {
+  display: grid;
+}
+
+.image {
+  position: relative;
+  min-height: 0;
+  height: clamp(9rem, 30dvh, 14rem);
+  background: #191715;
+}
+
+.image img {
+  object-fit: cover;
+}
+
+.content {
+  display: grid;
+  align-content: center;
+  gap: 0.65rem;
+  padding: 1.15rem;
+  text-align: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: clamp(1.65rem, 8cqi, 3.25rem);
+  font-weight: 600;
+  line-height: 1.02;
+}
+
+.eyebrow {
+  color: #ffca79;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.body,
+.prices s {
+  color: #d3ccc4;
+}
+
+.prices {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+
+.prices strong {
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: clamp(1.8rem, 7cqi, 2.75rem);
+  line-height: 1.1;
+}
+
+.cta {
+  display: grid;
+  min-height: 2.75rem;
+  place-items: center;
+  padding: 0.5rem;
+  border: 1px solid #d1d1d1;
+  border-radius: 0.4rem;
+  background: linear-gradient(#f5f5f5, #adaeaf);
+  color: #111;
+  font-weight: 700;
+}
+
+.dismiss {
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@container (min-width: 34rem) {
+  .card:has(.image) {
+    grid-template-columns: 46% minmax(0, 1fr);
+  }
+
+  .image {
+    height: auto;
+    min-height: 22rem;
+  }
+
+  .content {
+    padding: 2.5rem 1.85rem 1.5rem;
+    text-align: left;
+  }
+}

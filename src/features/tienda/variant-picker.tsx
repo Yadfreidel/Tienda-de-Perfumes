@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { Price } from "@/components/product/price";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,17 @@ import type { CatalogProduct } from "./types";
 import { defaultVariant, isLowStock, toCartItem, variantLabel } from "./variant";
 
 export function VariantPicker({ product, currencySymbol }: { product: CatalogProduct; currencySymbol: string }) {
-  const [variantId, setVariantId] = useState(defaultVariant(product)?.id);
+  const requested = useSearchParams().get("presentacion");
+  const initialId = product.variants.find(({ id }) => id === requested)?.id ?? defaultVariant(product)?.id;
+  return <VariantOptions key={initialId} product={product} currencySymbol={currencySymbol} initialId={initialId} />;
+}
+
+function VariantOptions({ product, currencySymbol, initialId }: {
+  product: CatalogProduct;
+  currencySymbol: string;
+  initialId?: string;
+}) {
+  const [variantId, setVariantId] = useState(initialId);
   const [qty, setQty] = useState(1);
   const variant = product.variants.find((v) => v.id === variantId) ?? defaultVariant(product);
   const maxQty = Math.min(MAX_QTY_PER_LINE, variant?.available_units ?? MAX_QTY_PER_LINE);
