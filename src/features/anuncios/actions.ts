@@ -5,12 +5,13 @@ import { z } from "zod";
 import { getStoreSettings } from "@/features/tienda/data";
 import { requirePermission } from "@/lib/permissions/server";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { parseWallTime, validDestination } from "./model";
+import { parseWallTime, validDestination, validExternalDestination } from "./model";
 
 const path = "/anuncios";
 const inputSchema = z.object({
   id: z.uuid(),
   editing: z.boolean(),
+  external: z.boolean().optional(),
   variantId: z.union([z.uuid(), z.literal("deleted"), z.null()]),
   title: z.string().trim().min(1).max(120),
   body: z.string().trim().max(400),
@@ -18,7 +19,7 @@ const inputSchema = z.object({
     .url({ protocol: /^https?$/ })
     .max(2048)
     .nullable(),
-  label: z.string().trim().min(1).max(40),
+  label: z.string().trim().max(40),
   destination: z
     .string()
     .trim()
@@ -39,9 +40,9 @@ export async function saveAnnouncement(input: unknown): Promise<Result> {
     return failed("Revisa el título, la imagen y el botón. Usa una ruta de la tienda o una URL HTTPS.");
   const ad = parsed.data;
   const [{ timezone }, supabase] = await Promise.all([getStoreSettings(), getServerSupabase()]);
-  const startsAt = ad.start ? parseWallTime(ad.start, timezone) : null;
+  const enteredStart = ad.start ? parseWallTime(ad.start, timezone) : null;
   const endsAt = ad.end ? parseWallTime(ad.end, timezone) : null;
-  if ((ad.start && !startsAt) || (ad.end && !endsAt) || (startsAt && endsAt && endsAt <= startsAt)) {
+  if ((ad.start && !enteredStart) || (ad.end && !endsAt)) {
     return failed("Indica fechas válidas. El fin debe ser posterior al inicio.");
   }
 
@@ -52,6 +53,15 @@ export async function saveAnnouncement(input: unknown): Promise<Result> {
   const status = ad.publish ? "published" : (existing?.status ?? "draft");
   const variantId = ad.variantId === "deleted" ? null : ad.variantId;
   const linked = ad.variantId !== null;
+  const external = ad.external || (!existing?.offer_linked && validExternalDestination(existing?.destination ?? ""));
+  if (external && (linked || !validExternalDestination(ad.destination))) {
+    return failed("Indica un enlace externo HTTPS válido.");
+  }
+  const startsAt =
+    enteredStart ?? (external ? (existing?.starts_at ?? (ad.publish ? new Date().toISOString() : null)) : null);
+  if (startsAt && endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) {
+    return failed("El fin debe ser posterior al inicio.");
+  }
   if (ad.publish && endsAt && Date.parse(endsAt) <= Date.now()) {
     return failed("Actualiza la vigencia antes de publicar o reactivar.");
   }
@@ -67,7 +77,7 @@ export async function saveAnnouncement(input: unknown): Promise<Result> {
     title: ad.title,
     body: ad.body,
     image_url: ad.image,
-    button_label: ad.label,
+    button_label: ad.label || (external ? "Más información" : "Ver oferta"),
     destination: ad.destination || null,
     variant_id: variantId,
     offer_linked: linked,

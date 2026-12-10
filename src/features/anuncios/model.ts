@@ -16,6 +16,10 @@ export function validDestination(value: string) {
   }
 }
 
+export function validExternalDestination(value: string) {
+  return value.startsWith("https://") && validDestination(value);
+}
+
 export const displayAnnouncement = z.object({
   id: z.uuid(),
   title: z.string(),

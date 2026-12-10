@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseWallTime, validDestination } from "./model";
+import { parseWallTime, validDestination, validExternalDestination } from "./model";
 
 describe("programación de anuncios", () => {
   it("interpreta la hora como hora de la tienda", () => {
@@ -14,6 +14,11 @@ describe("programación de anuncios", () => {
 });
 
 describe("destinos de anuncios", () => {
+  it("exige HTTPS absoluto para un anuncio externo", () => {
+    expect(validExternalDestination("https://instagram.com/limen7")).toBe(true);
+    expect(validExternalDestination("/catalogo")).toBe(false);
+    expect(validExternalDestination("http://example.com/oferta")).toBe(false);
+  });
   it.each(["/catalogo?q=ámbar", "/producto/perfume?presentacion=abc", "https://example.com/oferta"])(
     "acepta %s",
     (value) => expect(validDestination(value)).toBe(true),

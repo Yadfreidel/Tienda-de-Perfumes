@@ -40,8 +40,8 @@ type VariantDraft = {
   barcode: string;
   kind: "bottle" | "decant";
   size_ml: string;
-  retail_price: string;
-  compare_at_price: string;
+  normal_price: string;
+  offer_price: string;
   initial_units?: string;
   initial_unit_cost?: string;
   active: boolean;
@@ -75,8 +75,8 @@ const emptyVariant = (kind: "bottle" | "decant" = "bottle"): VariantDraft => ({
   barcode: "",
   kind,
   size_ml: kind === "bottle" ? "100" : "10",
-  retail_price: "",
-  compare_at_price: "",
+  normal_price: "",
+  offer_price: "",
   active: true,
 });
 
@@ -136,8 +136,8 @@ async function loadProduct(id: string): Promise<Draft> {
         barcode: v.barcode ?? "",
         kind: v.kind as VariantDraft["kind"],
         size_ml: String(v.size_ml),
-        retail_price: String(v.retail_price),
-        compare_at_price: v.compare_at_price === null ? "" : String(v.compare_at_price),
+        normal_price: String(v.compare_at_price ?? v.retail_price),
+        offer_price: v.compare_at_price === null ? "" : String(v.retail_price),
         active: v.active,
       })),
   };
@@ -262,8 +262,9 @@ function CatalogPreview({ draft, brand, currency }: { draft: Draft; brand: strin
       sku: variant.sku,
       kind: variant.kind,
       size_ml: Number(variant.size_ml),
-      retail_price: variant.retail_price.trim() === "" ? NaN : Number(variant.retail_price),
-      compare_at_price: variant.compare_at_price.trim() === "" ? null : Number(variant.compare_at_price),
+      retail_price:
+        variant.normal_price.trim() === "" ? NaN : Number(variant.offer_price.trim() || variant.normal_price),
+      compare_at_price: variant.offer_price.trim() === "" ? null : Number(variant.normal_price),
       in_stock: false,
     }));
   const variant = defaultVariant({ variants: variants.filter((item) => item.size_ml > 0) });
@@ -372,17 +373,28 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
   const [publishAnnouncement, setPublishAnnouncement] = useState(false);
   const [announcementVariant, setAnnouncementVariant] = useState("");
   const [pending, start] = useTransition();
-  const offerVariants = draft.variants.filter((variant) =>
-    variant.active && variant.retail_price.trim() && variant.compare_at_price.trim()
-    && Number(variant.compare_at_price) > Number(variant.retail_price)
+  const offerVariants = draft.variants.filter(
+    (variant) =>
+      variant.active &&
+      variant.normal_price.trim() &&
+      variant.offer_price.trim() &&
+      Number(variant.offer_price) < Number(variant.normal_price),
   );
-  const selectedOffer = offerVariants.find((variant) => variantKey(variant) === announcementVariant) ?? offerVariants[0];
+  const selectedOffer =
+    offerVariants.find((variant) => variantKey(variant) === announcementVariant) ?? offerVariants[0];
   const hasActiveVariant = draft.variants.some((variant) => variant.active);
   const visibleInStore = draft.active && hasActiveVariant;
   const saving = useRef(false);
   const requestId = useRef<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const successHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (window.location.hash === "#precios") {
+      document.getElementById("precios")?.scrollIntoView();
+      document.getElementById("p-variants")?.focus({ preventScroll: true });
+    }
+  }, []);
 
   useEffect(() => {
     if (saved) successHeading.current?.focus();
@@ -446,9 +458,18 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
   function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (saving.current || uploading || saved) return;
-    if (publishAnnouncement && (!draft.active || !selectedOffer)) {
-      setError({ message: "Para publicar el anuncio, activa el producto y agrega una presentación en oferta." });
+    const missingNormal = draft.variants.findIndex((variant) => !variant.normal_price.trim());
+    if (missingNormal >= 0) {
+      setError({ message: "Indica el precio normal.", field: fieldId(["variants", missingNormal, "normal_price"]) });
       return;
+    }
+    function priceField(path: readonly PropertyKey[] = []) {
+      const [section, index, key] = path;
+      if (section !== "variants" || typeof index !== "number") return fieldId(path);
+      if (key === "compare_at_price") return fieldId([section, index, "normal_price"]);
+      if (key === "retail_price")
+        return fieldId([section, index, draft.variants[index]?.offer_price.trim() ? "offer_price" : "normal_price"]);
+      return fieldId(path);
     }
     const variants = draft.variants.map((variant) => ({
       id: variant.id,
@@ -457,8 +478,8 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
       barcode: variant.barcode,
       kind: variant.kind,
       size_ml: variant.size_ml,
-      retail_price: variant.retail_price,
-      compare_at_price: variant.compare_at_price === "" ? null : variant.compare_at_price,
+      retail_price: variant.offer_price.trim() || variant.normal_price,
+      compare_at_price: variant.offer_price.trim() ? variant.normal_price : null,
       initial_units: !variant.id && variant.kind === "bottle" ? variant.initial_units : undefined,
       initial_unit_cost:
         !variant.id && variant.kind === "bottle" && Number(variant.initial_units) > 0
@@ -478,12 +499,21 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
     const parsed = productInputSchema.safeParse(payload);
     const issue = parsed.success ? undefined : parsed.error.issues[0];
     if (issue) {
-      setError({ message: issue.message, field: fieldId(issue.path) });
+      const invalidDiscount = issue.code === "custom" && issue.path[2] === "compare_at_price";
+      setError({
+        message: invalidDiscount ? "El precio de oferta debe ser menor que el precio normal." : issue.message,
+        field: invalidDiscount ? fieldId(["variants", issue.path[1], "offer_price"]) : priceField(issue.path),
+      });
       return;
     }
-    const missingPrice = variants.findIndex((variant) => !variant.retail_price.trim());
-    if (missingPrice >= 0) {
-      setError({ message: "Indica el precio al detalle.", field: fieldId(["variants", missingPrice, "retail_price"]) });
+    if (publishAnnouncement && (!draft.active || !selectedOffer || !draft.image_url)) {
+      setError(
+        !draft.active
+          ? { message: "Activa el producto para anunciar la oferta.", field: "p-active" }
+          : !selectedOffer
+            ? { message: "Indica un precio de oferta en una presentación activa.", field: "p-announcement" }
+            : { message: "Sube una foto principal para publicar el anuncio.", field: "p-image_url" },
+      );
       return;
     }
     const generated = variants.some((variant, i) => variant.sku !== draft.variants[i].sku);
@@ -496,12 +526,10 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
     setError(null);
     start(async () => {
       try {
-        const sku = publishAnnouncement
-          ? variants[draft.variants.indexOf(selectedOffer)].sku.trim()
-          : undefined;
+        const sku = publishAnnouncement ? variants[draft.variants.indexOf(selectedOffer)].sku.trim() : undefined;
         const result = await saveProduct(payload, (requestId.current ??= crypto.randomUUID()), sku);
         if (!result.ok) {
-          setError({ message: result.error, field: fieldId(result.path) });
+          setError({ message: result.error, field: priceField(result.path) });
           return;
         }
         void queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -586,16 +614,18 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
                 {fieldMessage("p-brand_id")}
               </div>
             </div>
-            <ImageUpload
-              label="Foto principal"
-              folder="products"
-              value={draft.image_url}
-              editPhoto
-              quickUpload
-              onBusyChange={setUploading}
-              onChange={(url) => set("image_url", url)}
-            />
-            {fieldMessage("p-image_url")}
+            <div id="p-image_url" tabIndex={-1}>
+              <ImageUpload
+                label="Foto principal"
+                folder="products"
+                value={draft.image_url}
+                editPhoto
+                quickUpload
+                onBusyChange={setUploading}
+                onChange={(url) => set("image_url", url)}
+              />
+              {fieldMessage("p-image_url")}
+            </div>
             <details className="rounded-lg border bg-background lg:hidden">
               <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm font-medium">
                 <Eye className="size-4" aria-hidden /> Vista previa
@@ -604,7 +634,11 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
             </details>
           </section>
 
-          <section aria-labelledby="p-variants" className="space-y-3 rounded-xl border bg-card p-4 sm:p-6">
+          <section
+            id="precios"
+            aria-labelledby="p-variants"
+            className="scroll-mt-24 space-y-3 rounded-xl border bg-card p-4 sm:p-6"
+          >
             <h2 id="p-variants" tabIndex={-1} className="text-lg font-semibold">
               Presentaciones y precios
             </h2>
@@ -675,19 +709,32 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
                       {fieldMessage(id("size_ml"))}
                     </div>
                     <div className="grid min-w-0 gap-1">
-                      <Label htmlFor={id("retail_price")}>Precio al detalle, {currencySymbol} (obligatorio)</Label>
+                      <Label htmlFor={id("normal_price")}>Precio normal, {currencySymbol}</Label>
                       <Input
-                        id={id("retail_price")}
+                        id={id("normal_price")}
                         className="h-11"
                         inputMode="decimal"
                         placeholder="0.00"
-                        value={variant.retail_price}
+                        value={variant.normal_price}
                         required
                         disabled={!canPrice && Boolean(variant.id)}
-                        onChange={(event) => setVariant(index, { retail_price: event.target.value })}
-                        {...inputError(id("retail_price"))}
+                        onChange={(event) => setVariant(index, { normal_price: event.target.value })}
+                        {...inputError(id("normal_price"))}
                       />
-                      {fieldMessage(id("retail_price"))}
+                      {fieldMessage(id("normal_price"))}
+                    </div>
+                    <div className="grid min-w-0 gap-1">
+                      <Label htmlFor={id("offer_price")}>Precio de oferta (opcional)</Label>
+                      <Input
+                        id={id("offer_price")}
+                        className="h-11"
+                        inputMode="decimal"
+                        disabled={!canPrice && Boolean(variant.id)}
+                        value={variant.offer_price}
+                        onChange={(event) => setVariant(index, { offer_price: event.target.value })}
+                        {...inputError(id("offer_price"))}
+                      />
+                      {fieldMessage(id("offer_price"))}
                     </div>
                     {showInitialStock && (
                       <div className="grid min-w-0 content-start gap-1">
@@ -753,19 +800,6 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
                     <div className="grid gap-3 pt-1 sm:grid-cols-2">
                       {!variant.id && skuField}
                       <div className="grid min-w-0 gap-1">
-                        <Label htmlFor={id("compare_at_price")}>Precio anterior</Label>
-                        <Input
-                          id={id("compare_at_price")}
-                          className="h-11"
-                          inputMode="decimal"
-                          value={variant.compare_at_price}
-                          disabled={!canPrice && Boolean(variant.id)}
-                          onChange={(event) => setVariant(index, { compare_at_price: event.target.value })}
-                          {...inputError(id("compare_at_price"))}
-                        />
-                        {fieldMessage(id("compare_at_price"))}
-                      </div>
-                      <div className="grid min-w-0 gap-1">
                         <Label htmlFor={id("barcode")}>Código de barras</Label>
                         <Input
                           id={id("barcode")}
@@ -782,6 +816,36 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
                 </fieldset>
               );
             })}
+            <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 text-sm">
+              Mostrar oferta al entrar a la tienda
+              <Switch
+                id="p-announcement"
+                checked={publishAnnouncement}
+                onCheckedChange={(value) => {
+                  setPublishAnnouncement(value);
+                  setError(null);
+                }}
+                {...inputError("p-announcement")}
+              />
+            </label>
+            {fieldMessage("p-announcement")}
+            {publishAnnouncement && offerVariants.length > 1 && (
+              <label className="grid gap-1 text-sm">
+                Presentación anunciada
+                <select
+                  className="min-h-10 rounded-md border bg-background px-3"
+                  value={selectedOffer ? variantKey(selectedOffer) : ""}
+                  onChange={(event) => setAnnouncementVariant(event.target.value)}
+                >
+                  {offerVariants.map((variant) => (
+                    <option key={variantKey(variant)} value={variantKey(variant)}>
+                      {variant.kind === "bottle" ? "Frasco" : "Decant"} {variant.size_ml} ml
+                      {variant.sku ? ` · ${variant.sku}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <datalist id="bottle-sizes">
               {[30, 50, 75, 100, 125, 150, 200].map((size) => (
                 <option key={size} value={size} />
@@ -930,33 +994,20 @@ function ProductFormInner({ initial, brands, categories }: { initial: Draft; bra
             </h2>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 text-sm">
-                Visible en la tienda <Switch checked={draft.active} onCheckedChange={(value) => set("active", value)} />
+                Visible en la tienda{" "}
+                <Switch
+                  id="p-active"
+                  checked={draft.active}
+                  onCheckedChange={(value) => set("active", value)}
+                  {...inputError("p-active")}
+                />
               </label>
               <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 text-sm">
                 Destacado en inicio{" "}
                 <Switch checked={draft.featured} onCheckedChange={(value) => set("featured", value)} />
               </label>
-              <label className="flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 text-sm">
-                Publicar como anuncio
-                <Switch checked={publishAnnouncement} onCheckedChange={setPublishAnnouncement} />
-              </label>
             </div>
-            {publishAnnouncement && (
-              offerVariants.length > 0 ? (
-                <label className="grid gap-1 text-sm">
-                  Presentación anunciada
-                  <select className="min-h-10 rounded-md border bg-background px-3"
-                    value={selectedOffer ? variantKey(selectedOffer) : ""} onChange={(event) => setAnnouncementVariant(event.target.value)}>
-                    {offerVariants.map((variant) => (
-                      <option key={variantKey(variant)} value={variantKey(variant)}>
-                        {variant.kind === "bottle" ? "Frasco" : "Decant"} {variant.size_ml} ml
-                        {variant.sku ? ` · ${variant.sku}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : <p className="text-sm text-muted-foreground">Agrega un precio anterior mayor al precio actual.</p>
-            )}
+            {fieldMessage("p-active")}
             {error && !error.field && (
               <p id="p-save-error" role="alert" tabIndex={-1} className="text-sm text-destructive">
                 {error.message}

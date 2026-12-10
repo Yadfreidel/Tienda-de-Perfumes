@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { usePanel } from "@/features/panel/panel-providers";
 import { variantLabel } from "@/features/tienda/variant";
 import { formatMoney } from "@/lib/format/money";
+import { can } from "@/lib/permissions/access";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import { setProductActive } from "./actions";
 
@@ -36,7 +37,7 @@ async function fetchProducts(search: string, page: number) {
 }
 
 export function ProductsTable() {
-  const { currencySymbol } = usePanel();
+  const { access, currencySymbol } = usePanel();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -93,7 +94,11 @@ export function ProductsTable() {
             a.kind === b.kind ? b.size_ml - a.size_ml : a.kind === "bottle" ? -1 : 1,
           );
           return (
-            <li key={p.id} className="flex items-center gap-3 rounded-xl border bg-card p-3" data-testid="product-row">
+            <li
+              key={p.id}
+              className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3"
+              data-testid="product-row"
+            >
               <div className="w-14 shrink-0 overflow-hidden rounded-lg">
                 <ProductImage src={p.image_url} alt={p.name} sizes="56px" />
               </div>
@@ -132,6 +137,11 @@ export function ProductsTable() {
                   aria-label={`${p.active ? "Desactivar" : "Activar"} ${p.name}`}
                 />
               </label>
+              {can(access, "editar_precios") && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/inventario/productos/${p.id}#precios`}>Poner en oferta</Link>
+                </Button>
+              )}
               <Button asChild variant="ghost" size="icon" className="size-11">
                 <Link href={`/inventario/productos/${p.id}`} aria-label={`Editar ${p.name}`}>
                   <Pencil className="size-4" />

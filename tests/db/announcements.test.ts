@@ -51,6 +51,14 @@ it("conserva el guardado normal y publica la oferta con anuncio en una transacci
     const { id, variant_id } = ads[0];
     const { rows } = await tx.query("select id from public.stock_lots where variant_id = $1", [variant_id]);
     expect(rows).toHaveLength(1);
+    const external = randomUUID();
+    await tx.query(
+      `insert into public.announcements
+      (id, title, image_url, destination, button_label, starts_at, created_at, status)
+      values ($1, 'Promoción externa', '/limen7-hero.webp', 'https://example.com/promo',
+        'Más información', now(), now() + interval '1 minute', 'published')`,
+      [external],
+    );
     await become(tx, "anon");
     expect(await candidate(tx)).toMatchObject({
       id,
@@ -58,8 +66,15 @@ it("conserva el guardado normal y publica la oferta con anuncio en una transacci
       compareAt: 3000,
       destination: "/producto/perfume-para-prueba-de-anuncio?presentacion=" + variant_id,
     });
+    expect(await candidate(tx, [id])).toMatchObject({ id: external, destination: "https://example.com/promo" });
     await become(tx, "admin");
     await tx.query("update public.announcements set status = 'paused' where id = $1", [id]);
+    expect(await candidate(tx)).toMatchObject({ id: external });
+    expect(
+      (await tx.query("select retail_price, compare_at_price from public.product_variants where id = $1", [variant_id]))
+        .rows,
+    ).toEqual([{ retail_price: "2500.00", compare_at_price: "3000.00" }]);
+    await tx.query("update public.announcements set status = 'paused' where id = $1", [external]);
     expect(await candidate(tx)).toBeNull();
     await tx.query("update public.announcements set status = 'published' where id = $1", [id]);
     await tx.query("update public.product_variants set retail_price = 2800 where id = $1", [variant_id]);

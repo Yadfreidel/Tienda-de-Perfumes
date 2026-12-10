@@ -20,7 +20,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/format/datetime";
 import { AnnouncementCard } from "./announcement-card";
 import { changeAnnouncementStatus, saveAnnouncement } from "./actions";
-import { announcementStatus, statusLabels, wallTime, type Announcement, type DisplayAnnouncement } from "./model";
+import {
+  announcementStatus,
+  statusLabels,
+  validExternalDestination,
+  wallTime,
+  type Announcement,
+  type DisplayAnnouncement,
+} from "./model";
 import styles from "./announcement.module.css";
 
 type Offer = {
@@ -35,6 +42,7 @@ type Offer = {
 type Draft = {
   id: string;
   editing: boolean;
+  external: boolean;
   variantId: string | null;
   title: string;
   body: string;
@@ -49,6 +57,7 @@ function toDraft(ad: Announcement, timezone: string): Draft {
   return {
     id: ad.id,
     editing: true,
+    external: !ad.offer_linked && validExternalDestination(ad.destination ?? ""),
     variantId: ad.variant_id ?? (ad.offer_linked ? "deleted" : null),
     title: ad.title,
     body: ad.body,
@@ -97,7 +106,7 @@ export function AnnouncementPanel({
   const visibleRows = rows.filter((row) => filter === "all" || state(row) === filter);
   const current = draft && rows.find((row) => row.id === draft.id);
 
-  function edit(row?: Announcement) {
+  function edit(row?: Announcement, external = false) {
     setError("");
     setDraft(
       row
@@ -105,13 +114,14 @@ export function AnnouncementPanel({
         : {
             id: crypto.randomUUID(),
             editing: false,
+            external,
             variantId: null,
             title: "",
             body: "",
             image: null,
-            label: "Ver oferta",
+            label: external ? "Más información" : "Ver oferta",
             destination: "",
-            start: wallTime(new Date().toISOString(), timezone),
+            start: external ? "" : wallTime(new Date().toISOString(), timezone),
             end: "",
           },
     );
@@ -125,7 +135,7 @@ export function AnnouncementPanel({
       title: value.title || offer?.title || "Vista previa",
       body: value.body,
       image: value.image ?? offer?.image ?? null,
-      label: value.label || "Ver oferta",
+      label: value.label.trim() || (value.external ? "Más información" : "Ver oferta"),
       destination: value.destination || offer?.destination || "/catalogo",
       price: offer?.price ?? null,
       compareAt: offer?.compareAt ?? null,
@@ -171,9 +181,14 @@ export function AnnouncementPanel({
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-3xl sm:text-4xl">Anuncios</h1>
-        <Button onClick={() => edit()} disabled={pending}>
-          <Plus className="size-4" /> Nuevo anuncio
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => edit(undefined, true)} disabled={pending}>
+            <Plus className="size-4" /> Nuevo anuncio externo
+          </Button>
+          <Button variant="outline" onClick={() => edit()} disabled={pending}>
+            Nuevo anuncio
+          </Button>
+        </div>
       </div>
       <div className="flex flex-wrap gap-2 border-b pb-3" aria-label="Filtrar anuncios">
         {Object.entries(filters).map(([value, label]) => (
@@ -215,7 +230,14 @@ export function AnnouncementPanel({
                           <Megaphone className="size-5" />
                         )}
                       </span>
-                      <span>{row.title}</span>
+                      <span>
+                        {row.title}
+                        {!row.offer_linked && validExternalDestination(row.destination ?? "") && (
+                          <Badge variant="outline" className="ml-2">
+                            Externo
+                          </Badge>
+                        )}
+                      </span>
                     </div>
                   </th>
                   <td className="p-3">
@@ -273,15 +295,15 @@ export function AnnouncementPanel({
         </table>
       </div>
       <Sheet
-        open={!!draft}
+        open={!!draft && !preview}
         onOpenChange={(open) => {
-          if (!open && !pending && !uploading) setDraft(null);
+          if (!open && !pending && !uploading && !preview) setDraft(null);
         }}
       >
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
             <SheetTitle className="font-heading text-2xl">
-              {draft?.editing ? "Editar anuncio" : "Nuevo anuncio"}
+              {draft?.editing ? "Editar anuncio" : draft?.external ? "Nuevo anuncio externo" : "Nuevo anuncio"}
             </SheetTitle>
           </SheetHeader>
           {draft && (
@@ -292,26 +314,28 @@ export function AnnouncementPanel({
                 save(false);
               }}
             >
-              <label className="grid gap-1 text-sm">
-                Oferta vinculada
-                <select
-                  className="min-h-10 rounded-md border bg-background px-3"
-                  value={draft.variantId ?? ""}
-                  onChange={(event) => change("variantId", event.target.value || null)}
-                >
-                  <option value="">Anuncio general</option>
-                  {draft.variantId === "deleted" && <option value="deleted">Presentación eliminada</option>}
-                  {draft.variantId && draft.variantId !== "deleted" && !offerById.has(draft.variantId) && (
-                    <option value={draft.variantId}>Oferta sin descuento vigente</option>
-                  )}
-                  {offers.map((offer) => (
-                    <option key={offer.id} value={offer.id}>
-                      {offer.title}
-                      {offer.available ? "" : " (no disponible)"}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {!draft.external && (
+                <label className="grid gap-1 text-sm">
+                  Oferta vinculada
+                  <select
+                    className="min-h-10 rounded-md border bg-background px-3"
+                    value={draft.variantId ?? ""}
+                    onChange={(event) => change("variantId", event.target.value || null)}
+                  >
+                    <option value="">Anuncio general</option>
+                    {draft.variantId === "deleted" && <option value="deleted">Presentación eliminada</option>}
+                    {draft.variantId && draft.variantId !== "deleted" && !offerById.has(draft.variantId) && (
+                      <option value={draft.variantId}>Oferta sin descuento vigente</option>
+                    )}
+                    {offers.map((offer) => (
+                      <option key={offer.id} value={offer.id}>
+                        {offer.title}
+                        {offer.available ? "" : " (no disponible)"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {draft.variantId === "deleted" && (
                 <p className="text-sm text-muted-foreground">
                   Selecciona otra oferta para reemplazar la presentación eliminada.
@@ -326,10 +350,6 @@ export function AnnouncementPanel({
                   onChange={(event) => change("title", event.target.value)}
                 />
               </label>
-              <label className="grid gap-1 text-sm">
-                Texto breve
-                <Textarea maxLength={400} value={draft.body} onChange={(event) => change("body", event.target.value)} />
-              </label>
               <ImageUpload
                 value={draft.image}
                 onChange={(image) => change("image", image)}
@@ -341,49 +361,57 @@ export function AnnouncementPanel({
                 <p className="text-xs text-muted-foreground">Se usará la imagen del producto.</p>
               )}
               <label className="grid gap-1 text-sm">
-                Etiqueta del botón
-                <Input
-                  required
-                  maxLength={40}
-                  value={draft.label}
-                  onChange={(event) => change("label", event.target.value)}
-                />
-              </label>
-              <label className="grid gap-1 text-sm">
-                Destino del botón
+                {draft.external ? "Enlace externo HTTPS" : "Destino del botón"}
                 <Input
                   maxLength={2048}
-                  placeholder={draft.variantId ? "Ficha de la oferta" : "/catalogo"}
+                  type={draft.external ? "url" : "text"}
+                  required={draft.external}
+                  placeholder={draft.external ? "https://" : draft.variantId ? "Ficha de la oferta" : "/catalogo"}
                   value={draft.destination}
                   onChange={(event) => change("destination", event.target.value)}
                 />
               </label>
-              <fieldset className="grid gap-3 sm:grid-cols-2">
-                <legend className="mb-2 text-sm font-medium">Vigencia ({timezone})</legend>
+              <details open={!draft.external} className="space-y-3">
+                <summary className="cursor-pointer text-sm font-medium">Opciones adicionales</summary>
                 <label className="grid gap-1 text-sm">
-                  Inicio
-                  <Input
-                    type="datetime-local"
-                    value={draft.start}
-                    onChange={(event) => change("start", event.target.value)}
+                  Descripción
+                  <Textarea
+                    maxLength={400}
+                    value={draft.body}
+                    onChange={(event) => change("body", event.target.value)}
                   />
                 </label>
                 <label className="grid gap-1 text-sm">
-                  Fin (opcional)
-                  <Input
-                    type="datetime-local"
-                    value={draft.end}
-                    onChange={(event) => change("end", event.target.value)}
-                  />
+                  Texto del botón
+                  <Input maxLength={40} value={draft.label} onChange={(event) => change("label", event.target.value)} />
                 </label>
-              </fieldset>
+                <fieldset className="grid gap-3 sm:grid-cols-2">
+                  <legend className="mb-2 text-sm font-medium">Vigencia ({timezone})</legend>
+                  <label className="grid gap-1 text-sm">
+                    Inicio
+                    <Input
+                      type="datetime-local"
+                      value={draft.start}
+                      onChange={(event) => change("start", event.target.value)}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm">
+                    Fin (opcional)
+                    <Input
+                      type="datetime-local"
+                      value={draft.end}
+                      onChange={(event) => change("end", event.target.value)}
+                    />
+                  </label>
+                </fieldset>
+              </details>
               {error && (
                 <p role="alert" className="text-sm text-destructive">
                   {error}
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" onClick={() => showPreview(draft)}>
+                <Button type="button" variant="outline" disabled={uploading || pending} onClick={() => showPreview(draft)}>
                   Vista previa
                 </Button>
                 <Button type="submit" variant="secondary" disabled={pending || uploading}>
@@ -391,7 +419,13 @@ export function AnnouncementPanel({
                 </Button>
                 {current?.status !== "published" || (current && state(current) === "expired") ? (
                   <Button type="button" onClick={() => save(true)} disabled={pending || uploading}>
-                    {current && current.status !== "draft" ? "Reactivar" : "Publicar"}
+                    {current && current.status !== "draft"
+                      ? "Reactivar"
+                      : draft.external
+                        ? draft.start && draft.start > wallTime(new Date(now).toISOString(), timezone)
+                          ? "Programar"
+                          : "Publicar ahora"
+                        : "Publicar"}
                   </Button>
                 ) : null}
               </div>
