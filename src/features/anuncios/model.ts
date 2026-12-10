@@ -26,7 +26,7 @@ export const displayAnnouncement = z.object({
   body: z.string(),
   image: z.string().nullable(),
   label: z.string(),
-  destination: z.string().refine(validDestination),
+  destination: z.string().refine(validDestination).nullable(),
   price: z.number().nullable(),
   compareAt: z.number().nullable(),
   endsAt: z.string().nullable(),
@@ -54,7 +54,7 @@ export const statusLabels = {
   paused: "Pausado",
   expired: "Vencido",
   archived: "Archivado",
-  unavailable: "Sin oferta disponible",
+  unavailable: "Producto u oferta no disponible",
 } as const;
 
 export function announcementStatus(row: Announcement, now: number, available: boolean): keyof typeof statusLabels {

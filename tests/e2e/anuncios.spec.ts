@@ -61,6 +61,28 @@ test("la llamada a la acción navega dentro de la tienda sin abrir otro anuncio"
   expect(selections).toBe(1);
 });
 
+test("la publicidad informativa se cierra sin enlace y no se repite", async ({ page }) => {
+  await page.route("**/api/anuncios", async (route) => {
+    const { guest } = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        account: null,
+        ad: guest.includes(ad.id) ? null : { ...ad, destination: null, price: null, compareAt: null },
+      },
+    });
+  });
+  await page.goto("/");
+  const dialog = page.getByRole("dialog", { name: ad.title });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("link")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cerrar anuncio" }).click();
+  await expect(dialog).toHaveCount(0);
+  const selected = page.waitForResponse((response) => response.url().endsWith("/api/anuncios"));
+  await page.reload();
+  expect((await (await selected).json()).ad).toBeNull();
+  await expect(dialog).toHaveCount(0);
+});
+
 test("un anuncio abierto se retira al finalizar su vigencia", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-10T12:00:00.000Z") });
   await page.route("**/api/anuncios", (route) =>

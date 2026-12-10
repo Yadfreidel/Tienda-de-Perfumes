@@ -107,6 +107,50 @@ it("revierte el producto si falla la creación del anuncio", async () => {
   });
 });
 
+it("mantiene anuncios a precio normal y admite publicidad sin enlace sin perder las vistas", async () => {
+  await as(db, "admin", async (tx) => {
+    const product = randomUUID();
+    const offer = randomUUID();
+    const publicity = randomUUID();
+    const { rows: variants } = await tx.query<{ id: string }>(
+      "select id from public.product_variants where compare_at_price > retail_price and public.variant_available(id) >= 1 limit 1",
+    );
+    const variant = variants[0].id;
+    await tx.query(
+      `insert into public.announcements
+      (id, title, variant_id, offer_linked, requires_discount, button_label, starts_at, status, created_at)
+      values ($1, 'Producto', $3, true, false, 'Ver producto', now(), 'published', now() - interval '1 day'),
+             ($2, 'Oferta', $3, true, true, 'Ver oferta', now(), 'published', now() - interval '2 days')`,
+      [product, offer, variant],
+    );
+    await tx.query(
+      `insert into public.announcements
+      (id, title, image_url, destination, starts_at, status)
+      values ($1, 'Publicidad', '/limen7-hero.webp', 'https://example.com/evento', now(), 'published')`,
+      [publicity],
+    );
+    await become(tx, "anon");
+    expect(await candidate(tx)).toMatchObject({ id: product, label: "Ver oferta" });
+    expect(await candidate(tx, [product])).toMatchObject({ id: offer });
+    expect(await candidate(tx, [product, offer])).toMatchObject({
+      id: publicity,
+      destination: "https://example.com/evento",
+    });
+    await become(tx, "customer");
+    await tx.query("insert into public.announcement_views (announcement_id) values ($1)", [publicity]);
+    await become(tx, "admin");
+    await tx.query("update public.product_variants set compare_at_price = null where id = $1", [variant]);
+    await tx.query("update public.announcements set destination = null where id = $1", [publicity]);
+    await become(tx, "anon");
+    expect(await candidate(tx)).toMatchObject({ id: publicity, destination: null });
+    expect(await candidate(tx, [publicity])).toMatchObject({ id: product, label: "Ver producto", compareAt: null });
+    expect(await candidate(tx, [publicity, product])).toBeNull();
+    expect((await tx.query("select id from public.announcements where id = $1", [offer])).rows).toHaveLength(0);
+    await become(tx, "customer");
+    expect(await candidate(tx, [product])).toBeNull();
+  });
+});
+
 it("respeta borrador, programación, edición, vigencia, archivo e historial por cuenta", async () => {
   await as(db, "admin", async (tx) => {
     const id = randomUUID();

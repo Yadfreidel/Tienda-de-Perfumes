@@ -15,34 +15,31 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/format/datetime";
+import { formatMoney } from "@/lib/format/money";
+import type { CatalogProduct } from "@/features/tienda/types";
+import { defaultVariant, variantLabel } from "@/features/tienda/variant";
 import { AnnouncementCard } from "./announcement-card";
 import { changeAnnouncementStatus, saveAnnouncement } from "./actions";
 import {
   announcementStatus,
   statusLabels,
-  validExternalDestination,
+  validDestination,
   wallTime,
   type Announcement,
   type DisplayAnnouncement,
 } from "./model";
 import styles from "./announcement.module.css";
 
-type Offer = {
-  id: string;
-  title: string;
-  image: string | null;
-  destination: string;
-  price: number;
-  compareAt: number;
-  available: boolean;
-};
+type Product = Pick<CatalogProduct, "id" | "name" | "slug" | "image_url" | "variants">;
 type Draft = {
   id: string;
   editing: boolean;
-  external: boolean;
+  kind: "catalog" | "publicity";
+  hasLink: boolean;
   variantId: string | null;
   title: string;
   body: string;
@@ -57,8 +54,9 @@ function toDraft(ad: Announcement, timezone: string): Draft {
   return {
     id: ad.id,
     editing: true,
-    external: !ad.offer_linked && validExternalDestination(ad.destination ?? ""),
-    variantId: ad.variant_id ?? (ad.offer_linked ? "deleted" : null),
+    kind: ad.offer_linked ? "catalog" : "publicity",
+    hasLink: !!ad.destination && validDestination(ad.destination),
+    variantId: ad.variant_id,
     title: ad.title,
     body: ad.body,
     image: ad.image_url,
@@ -77,70 +75,121 @@ const filters = {
   draft: "Borradores",
   expired: "Vencidos",
   archived: "Archivados",
-  unavailable: "Sin oferta disponible",
+  unavailable: "No disponibles",
 } as const;
 
 export function AnnouncementPanel({
   rows,
-  offers,
+  products,
   timezone,
   currency,
   now,
 }: {
   rows: Announcement[];
-  offers: Offer[];
+  products: Product[];
   timezone: string;
   currency: string;
   now: number;
 }) {
   const [filter, setFilter] = useState<keyof typeof filters>("all");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [search, setSearch] = useState("");
   const [preview, setPreview] = useState<DisplayAnnouncement | null>(null);
   const [mobile, setMobile] = useState(false);
   const [pending, startTransition] = useTransition();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
-  const offerById = new Map(offers.map((offer) => [offer.id, offer]));
-  const state = (row: Announcement) =>
-    announcementStatus(row, now, offerById.get(row.variant_id ?? "")?.available ?? false);
+  const byVariant = new Map(
+    products.flatMap((product) => product.variants.map((variant) => [variant.id, { product, variant }] as const)),
+  );
+  const selection = byVariant.get(draft?.variantId ?? "");
+  const searchText = search.trim().toLocaleLowerCase();
+  const matchingProducts = products.filter(
+    (product) =>
+      product.id === selection?.product.id ||
+      !searchText ||
+      product.name.toLocaleLowerCase().includes(searchText) ||
+      product.variants.some((variant) => variant.sku.toLocaleLowerCase().includes(searchText)),
+  );
+  const state = (row: Announcement) => {
+    const variant = byVariant.get(row.variant_id ?? "")?.variant;
+    return announcementStatus(
+      row,
+      now,
+      !!variant?.in_stock && (!row.requires_discount || (variant.compare_at_price ?? 0) > variant.retail_price),
+    );
+  };
   const visibleRows = rows.filter((row) => filter === "all" || state(row) === filter);
   const current = draft && rows.find((row) => row.id === draft.id);
 
-  function edit(row?: Announcement, external = false) {
+  function edit(row?: Announcement, kind: Draft["kind"] = "catalog") {
     setError("");
+    setSearch("");
     setDraft(
       row
         ? toDraft(row, timezone)
         : {
             id: crypto.randomUUID(),
             editing: false,
-            external,
+            kind,
+            hasLink: false,
             variantId: null,
             title: "",
             body: "",
             image: null,
-            label: external ? "Más información" : "Ver oferta",
+            label: kind === "publicity" ? "Más información" : "Ver producto",
             destination: "",
-            start: external ? "" : wallTime(new Date().toISOString(), timezone),
+            start: "",
             end: "",
           },
     );
   }
 
   function showPreview(value: Draft) {
-    const offer = offerById.get(value.variantId ?? "");
+    const linked = value.kind === "catalog";
+    const selected = byVariant.get(value.variantId ?? "");
+    const { product, variant } = selected ?? {};
+    const discounted = !!variant && (variant.compare_at_price ?? 0) > variant.retail_price;
+    const legacyDestination = validDestination(value.destination) ? value.destination : null;
+    const destination = linked
+      ? (legacyDestination ?? (product && variant ? `/producto/${product.slug}?presentacion=${variant.id}` : null))
+      : value.hasLink
+        ? legacyDestination
+        : null;
+    const label =
+      linked && !legacyDestination && ["Ver producto", "Ver oferta"].includes(value.label)
+        ? discounted
+          ? "Ver oferta"
+          : "Ver producto"
+        : value.label.trim() || "Más información";
     setMobile(false);
     setPreview({
       id: value.id,
-      title: value.title || offer?.title || "Vista previa",
+      title: value.title || product?.name || "Vista previa",
       body: value.body,
-      image: value.image ?? offer?.image ?? null,
-      label: value.label.trim() || (value.external ? "Más información" : "Ver oferta"),
-      destination: value.destination || offer?.destination || "/catalogo",
-      price: offer?.price ?? null,
-      compareAt: offer?.compareAt ?? null,
+      image: value.image ?? product?.image_url ?? null,
+      label,
+      destination,
+      price: variant?.retail_price ?? null,
+      compareAt: variant?.compare_at_price ?? null,
       endsAt: null,
     });
+  }
+
+  function selectVariant(variantId: string | null) {
+    const product = byVariant.get(variantId ?? "")?.product;
+    setDraft(
+      (value) =>
+        value && {
+          ...value,
+          variantId,
+          title: product?.name ?? "",
+          image: null,
+          destination: "",
+          label: "Ver producto",
+        },
+    );
+    setError("");
   }
 
   function change<K extends keyof Draft>(key: K, value: Draft[K]) {
@@ -182,11 +231,11 @@ export function AnnouncementPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-3xl sm:text-4xl">Anuncios</h1>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => edit(undefined, true)} disabled={pending}>
-            <Plus className="size-4" /> Nuevo anuncio externo
+          <Button onClick={() => edit()} disabled={pending}>
+            <Plus className="size-4" /> Anunciar producto del catálogo
           </Button>
-          <Button variant="outline" onClick={() => edit()} disabled={pending}>
-            Nuevo anuncio
+          <Button variant="outline" onClick={() => edit(undefined, "publicity")} disabled={pending}>
+            Crear publicidad
           </Button>
         </div>
       </div>
@@ -216,8 +265,7 @@ export function AnnouncementPanel({
           </thead>
           <tbody>
             {visibleRows.map((row) => {
-              const offer = offerById.get(row.variant_id ?? "");
-              const image = row.image_url ?? offer?.image;
+              const image = row.image_url ?? byVariant.get(row.variant_id ?? "")?.product.image_url;
               const status = state(row);
               return (
                 <tr key={row.id} className="border-b last:border-b-0">
@@ -232,11 +280,9 @@ export function AnnouncementPanel({
                       </span>
                       <span>
                         {row.title}
-                        {!row.offer_linked && validExternalDestination(row.destination ?? "") && (
-                          <Badge variant="outline" className="ml-2">
-                            Externo
-                          </Badge>
-                        )}
+                        <Badge variant="outline" className="ml-2">
+                          {row.offer_linked ? "Producto del catálogo" : "Publicidad"}
+                        </Badge>
                       </span>
                     </div>
                   </th>
@@ -303,7 +349,11 @@ export function AnnouncementPanel({
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
             <SheetTitle className="font-heading text-2xl">
-              {draft?.editing ? "Editar anuncio" : draft?.external ? "Nuevo anuncio externo" : "Nuevo anuncio"}
+              {draft?.editing
+                ? "Editar anuncio"
+                : draft?.kind === "catalog"
+                  ? "Anunciar producto del catálogo"
+                  : "Crear publicidad"}
             </SheetTitle>
           </SheetHeader>
           {draft && (
@@ -314,77 +364,121 @@ export function AnnouncementPanel({
                 save(false);
               }}
             >
-              {!draft.external && (
-                <label className="grid gap-1 text-sm">
-                  Oferta vinculada
-                  <select
-                    className="min-h-10 rounded-md border bg-background px-3"
-                    value={draft.variantId ?? ""}
-                    onChange={(event) => change("variantId", event.target.value || null)}
-                  >
-                    <option value="">Anuncio general</option>
-                    {draft.variantId === "deleted" && <option value="deleted">Presentación eliminada</option>}
-                    {draft.variantId && draft.variantId !== "deleted" && !offerById.has(draft.variantId) && (
-                      <option value={draft.variantId}>Oferta sin descuento vigente</option>
-                    )}
-                    {offers.map((offer) => (
-                      <option key={offer.id} value={offer.id}>
-                        {offer.title}
-                        {offer.available ? "" : " (no disponible)"}
+              {draft.kind === "catalog" ? (
+                <>
+                  <label className="grid gap-1 text-sm">
+                    Buscar producto
+                    <Input value={search} onChange={(event) => setSearch(event.target.value)} />
+                  </label>
+                  <label className="grid gap-1 text-sm">
+                    Producto del catálogo
+                    <select
+                      className="min-h-10 rounded-md border bg-background px-3"
+                      value={selection?.product.id ?? ""}
+                      onChange={(event) => {
+                        const product = products.find(({ id }) => id === event.target.value);
+                        selectVariant(product ? (defaultVariant(product)?.id ?? null) : null);
+                      }}
+                    >
+                      <option value="">
+                        {draft.editing && !selection ? "Producto no disponible" : "Selecciona un producto"}
                       </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {draft.variantId === "deleted" && (
-                <p className="text-sm text-muted-foreground">
-                  Selecciona otra oferta para reemplazar la presentación eliminada.
-                </p>
-              )}
-              <label className="grid gap-1 text-sm">
-                Título del anuncio
-                <Input
-                  required
-                  maxLength={120}
-                  value={draft.title}
-                  onChange={(event) => change("title", event.target.value)}
-                />
-              </label>
-              <ImageUpload
-                value={draft.image}
-                onChange={(image) => change("image", image)}
-                onBusyChange={setUploading}
-                folder="announcements"
-                label="Imagen del anuncio"
-              />
-              {!!draft.variantId && !draft.image && (
-                <p className="text-xs text-muted-foreground">Se usará la imagen del producto.</p>
-              )}
-              <label className="grid gap-1 text-sm">
-                {draft.external ? "Enlace externo HTTPS" : "Destino del botón"}
-                <Input
-                  maxLength={2048}
-                  type={draft.external ? "url" : "text"}
-                  required={draft.external}
-                  placeholder={draft.external ? "https://" : draft.variantId ? "Ficha de la oferta" : "/catalogo"}
-                  value={draft.destination}
-                  onChange={(event) => change("destination", event.target.value)}
-                />
-              </label>
-              <details open={!draft.external} className="space-y-3">
-                <summary className="cursor-pointer text-sm font-medium">Opciones adicionales</summary>
-                <label className="grid gap-1 text-sm">
-                  Descripción
-                  <Textarea
-                    maxLength={400}
-                    value={draft.body}
-                    onChange={(event) => change("body", event.target.value)}
+                      {matchingProducts.map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {matchingProducts.length === 0 && (
+                    <p className="text-sm text-muted-foreground">No hay productos para esa búsqueda.</p>
+                  )}
+                  {selection && selection.product.variants.length > 1 && (
+                    <label className="grid gap-1 text-sm">
+                      Presentación
+                      <select
+                        className="min-h-10 rounded-md border bg-background px-3"
+                        value={selection.variant.id}
+                        onChange={(event) => selectVariant(event.target.value)}
+                      >
+                        {selection.product.variants.map((variant) => (
+                          <option key={variant.id} value={variant.id}>
+                            {variantLabel(variant)} · {variant.sku} · {formatMoney(variant.retail_price, currency)}
+                            {variant.in_stock ? "" : " (agotado)"}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </>
+              ) : (
+                <>
+                  <label className="grid gap-1 text-sm">
+                    Título
+                    <Input
+                      required
+                      maxLength={120}
+                      value={draft.title}
+                      onChange={(event) => change("title", event.target.value)}
+                    />
+                  </label>
+                  <ImageUpload
+                    value={draft.image}
+                    onChange={(image) => change("image", image)}
+                    onBusyChange={setUploading}
+                    folder="announcements"
+                    label="Imagen del anuncio"
                   />
-                </label>
-                <label className="grid gap-1 text-sm">
-                  Texto del botón
-                  <Input maxLength={40} value={draft.label} onChange={(event) => change("label", event.target.value)} />
-                </label>
+                  <label className="grid gap-1 text-sm">
+                    Texto breve (opcional)
+                    <Textarea
+                      maxLength={400}
+                      value={draft.body}
+                      onChange={(event) => change("body", event.target.value)}
+                    />
+                  </label>
+                  <label className="flex items-center gap-3 text-sm">
+                    <Switch
+                      checked={draft.hasLink}
+                      onCheckedChange={(hasLink) => {
+                        setDraft(
+                          (currentDraft) =>
+                            currentDraft && {
+                              ...currentDraft,
+                              hasLink,
+                              destination: hasLink ? currentDraft.destination : "",
+                            },
+                        );
+                      }}
+                    />
+                    Agregar enlace externo
+                  </label>
+                  {draft.hasLink && (
+                    <>
+                      <label className="grid gap-1 text-sm">
+                        Enlace externo
+                        <Input
+                          required
+                          maxLength={2048}
+                          placeholder="https://"
+                          value={draft.destination}
+                          onChange={(event) => change("destination", event.target.value)}
+                        />
+                      </label>
+                      <label className="grid gap-1 text-sm">
+                        Texto del botón
+                        <Input
+                          maxLength={40}
+                          value={draft.label}
+                          onChange={(event) => change("label", event.target.value)}
+                        />
+                      </label>
+                    </>
+                  )}
+                </>
+              )}
+              <details className="space-y-3">
+                <summary className="cursor-pointer text-sm font-medium">Opciones adicionales</summary>
                 <fieldset className="grid gap-3 sm:grid-cols-2">
                   <legend className="mb-2 text-sm font-medium">Vigencia ({timezone})</legend>
                   <label className="grid gap-1 text-sm">
@@ -411,7 +505,12 @@ export function AnnouncementPanel({
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" disabled={uploading || pending} onClick={() => showPreview(draft)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={uploading || pending}
+                  onClick={() => showPreview(draft)}
+                >
                   Vista previa
                 </Button>
                 <Button type="submit" variant="secondary" disabled={pending || uploading}>
@@ -421,11 +520,9 @@ export function AnnouncementPanel({
                   <Button type="button" onClick={() => save(true)} disabled={pending || uploading}>
                     {current && current.status !== "draft"
                       ? "Reactivar"
-                      : draft.external
-                        ? draft.start && draft.start > wallTime(new Date(now).toISOString(), timezone)
-                          ? "Programar"
-                          : "Publicar ahora"
-                        : "Publicar"}
+                      : draft.start && draft.start > wallTime(new Date(now).toISOString(), timezone)
+                        ? "Programar"
+                        : "Publicar ahora"}
                   </Button>
                 ) : null}
               </div>
@@ -463,7 +560,7 @@ export function AnnouncementPanel({
                 ad={preview}
                 currency={currency}
                 title={<h3 className={styles.title}>{preview.title}</h3>}
-                action={<span className={styles.cta}>{preview.label}</span>}
+                action={preview.destination && <span className={styles.cta}>{preview.label}</span>}
                 dismiss={
                   <button type="button" className={styles.dismiss} onClick={() => setPreview(null)}>
                     Seguir explorando

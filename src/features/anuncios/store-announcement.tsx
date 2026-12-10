@@ -157,7 +157,7 @@ export function StoreAnnouncement({ currency }: { currency: string }) {
             currency={currency}
             title={<DialogTitle className={styles.title}>{entry.ad.title}</DialogTitle>}
             action={
-              entry.ad.destination.startsWith("/") ? (
+              !entry.ad.destination ? null : entry.ad.destination.startsWith("/") ? (
                 <Link href={entry.ad.destination} className={styles.cta} onClick={close}>
                   {entry.ad.label}
                 </Link>

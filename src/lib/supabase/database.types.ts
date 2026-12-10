@@ -52,6 +52,7 @@ export type Database = {
           ends_at: string | null
           status: string
           created_at: string
+          requires_discount: boolean
         }
         Insert: {
           id?: string
@@ -66,6 +67,7 @@ export type Database = {
           ends_at?: string | null
           status?: string
           created_at?: string
+          requires_discount?: boolean
         }
         Update: {
           id?: string
@@ -80,6 +82,7 @@ export type Database = {
           ends_at?: string | null
           status?: string
           created_at?: string
+          requires_discount?: boolean
         }
         Relationships: [
           {
